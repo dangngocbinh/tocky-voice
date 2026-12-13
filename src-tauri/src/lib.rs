@@ -104,11 +104,20 @@ pub fn run() {
             // list means one driver query per device, and a machine with several
             // endpoints plus a Bluetooth headset takes seconds — seconds spent before
             // the event loop starts, with no window on screen to explain the wait.
+            //
+            // Later still: at login the machine is busiest, and the driver queries
+            // compete with everything else starting at the same moment. Nothing needs
+            // this list in a hurry — it is only ever read from the log afterwards.
             std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_secs(20));
                 for line in audio::capture::describe_input_devices() {
                     log::info!("input: {line}");
                 }
             });
+            // The TLS settings for the speech provider's socket, built now in the
+            // background so the first press of the dictation key does not wait for the
+            // system certificate store to be read — see `stt::tls_connector`.
+            std::thread::spawn(stt::warm_up);
             log::info!(
                 "credential store: {}",
                 if settings.use_os_keychain {
@@ -131,15 +140,20 @@ pub fn run() {
             // why. The race was invisible for years and then reliable on WebView2
             // Runtime 152, which starts the page sooner. Nothing below this line may
             // move above it without re-opening that hole.
-            for config in app.config().app.windows.clone() {
-                tauri::WebviewWindowBuilder::from_config(&handle, &config)?.build()?;
-            }
+            //
+            // Only the recording overlay is built up front. Each window is a whole web
+            // view — its own browser process on Windows, tens of megabytes apiece — and
+            // the overlay is the one that has to appear the instant the dictation key
+            // is pressed. The settings window and the read-aloud player are built the
+            // first time they are asked for (see `ensure_window`).
+            build_window(&handle, overlay::LABEL)?;
 
-            // Under the Accessory activation policy the app never activates on its own,
-            // so the settings window would open behind everything else. Ask for focus
-            // explicitly at startup — without this the app looks like it launched into
-            // nothing but a menu-bar icon.
-            show_settings_window(&handle);
+            // The app starts in the tray: no window, just the icon. Someone who has not
+            // finished setting up is the exception — with no key and no hotkey they
+            // would have no idea the app had started at all.
+            if !settings.onboarding_completed {
+                show_settings_window(&handle);
+            }
 
             // Ask for Accessibility up front. Without it the paste fails silently, and
             // the system prompt with its "Open System Settings" button is far better
@@ -152,11 +166,12 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the settings window should leave the app running in the menu bar.
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" {
-                    api.prevent_close();
-                    let _ = window.hide();
+            // Closing the settings window leaves the app running in the tray. The window
+            // is destroyed rather than hidden, so its web view stops holding memory
+            // while nobody is looking at it; the next "Settings…" builds it again.
+            if let tauri::WindowEvent::Destroyed = event {
+                if window.label() == MAIN_WINDOW {
+                    settings_window_closed(window.app_handle());
                 }
             }
         })
@@ -213,6 +228,14 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while starting Tocky Voice")
         .run(|_app, _event| {
+            // Closing the last visible window must not end a tray app. Only an exit we
+            // asked for ourselves — "Quit" in the tray menu, an updater relaunch —
+            // carries a code; one with no code is the runtime noticing the windows
+            // are gone.
+            if let tauri::RunEvent::ExitRequested { code: None, api, .. } = &_event {
+                api.prevent_exit();
+            }
+
             // Clicking the app again in Finder or the Dock sends Reopen rather than
             // launching a second copy. A menu-bar app has to answer it itself, or the
             // relaunch looks like the app silently refused to open.
@@ -227,9 +250,65 @@ pub fn run() {
         });
 }
 
-/// Brings the settings window to the front. The app runs as a menu-bar accessory, so
-/// it never activates on its own — without this the window opens behind everything,
-/// or a relaunch from Finder appears to do nothing at all.
+/// Label of the settings window in tauri.conf.json.
+pub const MAIN_WINDOW: &str = "main";
+
+/// Builds the window declared under `label` in tauri.conf.json.
+fn build_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<tauri::WebviewWindow> {
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|w| w.label == label)
+        .cloned()
+        .ok_or_else(|| tauri::Error::WindowNotFound)?;
+    tauri::WebviewWindowBuilder::from_config(app, &config)?.build()
+}
+
+/// The window under `label`, building it first if it has not been built yet or was
+/// closed since.
+///
+/// Must not be called on the main thread: on Windows, building a web view from the
+/// thread that runs the event loop deadlocks, because WebView2 needs that loop to
+/// answer before the build returns. Menu handlers, hotkey handlers and synchronous
+/// commands all run there, so they go through [`with_window`] instead.
+pub fn ensure_window(app: &tauri::AppHandle, label: &str) -> Option<tauri::WebviewWindow> {
+    if let Some(window) = app.get_webview_window(label) {
+        return Some(window);
+    }
+    match build_window(app, label) {
+        Ok(window) => Some(window),
+        // Two requests can race to build the same window; the loser finds it here.
+        Err(e) => app.get_webview_window(label).or_else(|| {
+            log::error!("could not open the {label} window: {e}");
+            None
+        }),
+    }
+}
+
+/// Runs `f` with the window under `label` — straight away if it already exists, or
+/// once it has been built on a background task if it does not.
+pub fn with_window(
+    app: &tauri::AppHandle,
+    label: &'static str,
+    f: impl FnOnce(&tauri::WebviewWindow) + Send + 'static,
+) {
+    if let Some(window) = app.get_webview_window(label) {
+        f(&window);
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Some(window) = ensure_window(&app, label) {
+            f(&window);
+        }
+    });
+}
+
+/// Brings the settings window to the front, building it if it is not open. The app
+/// runs as a menu-bar accessory, so it never activates on its own — without this the
+/// window opens behind everything, or a relaunch from Finder appears to do nothing.
 ///
 /// Deliberately does *not* switch the activation policy: flipping to `Regular` and
 /// back makes the window vanish when the policy reverts.
@@ -238,12 +317,27 @@ pub fn show_settings_window(app: &tauri::AppHandle) {
     #[cfg(target_os = "macos")]
     let _ = app.show();
 
-    let Some(window) = app.get_webview_window("main") else {
-        log::error!("main window is missing");
-        return;
-    };
-    let _ = window.unminimize();
-    let _ = window.show();
-    let _ = window.set_focus();
+    with_window(app, MAIN_WINDOW, |window| {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    });
+}
+
+/// Puts back what the settings page holds while it is open, now that it is gone.
+///
+/// The page stops these itself when the user moves on, but closing the window takes
+/// the page down without giving it the chance — and a microphone left open, or
+/// hotkeys left switched off, would outlive the window by the rest of the session.
+fn settings_window_closed(app: &tauri::AppHandle) {
+    audio::mic_test::stop(app);
+    hotkeys::set_probe(false);
+    overlay::set_suppressed(false);
+    if let Some(state) = app.try_state::<state::AppState>() {
+        let settings = state.settings.lock().map(|s| s.clone());
+        if let Ok(settings) = settings {
+            hotkeys::resume_if_suspended(app, &settings);
+        }
+    }
 }
 

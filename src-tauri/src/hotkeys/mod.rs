@@ -109,6 +109,23 @@ pub fn suspend(app: &AppHandle) {
     log::debug!("hotkeys suspended for recording");
 }
 
+/// Re-binds the hotkeys if the settings window left them suspended.
+///
+/// The hotkey recorder suspends every binding while it listens and resumes them when
+/// it is done. Closing the settings window mid-recording now destroys the page, so the
+/// resume it would have sent never comes — this is called when that window goes away.
+pub fn resume_if_suspended(app: &AppHandle, settings: &AppSettings) {
+    let suspended = app
+        .state::<HotkeyRegistry>()
+        .bindings
+        .lock()
+        .map(|bindings| bindings.is_empty())
+        .unwrap_or(false);
+    if suspended && !wanted_bindings(settings).is_empty() {
+        apply(app, settings);
+    }
+}
+
 /// The bindings `settings` calls for, pulled out of [`apply`] so the rule "nothing
 /// read-related is registered while the feature is off" is testable without a real
 /// `AppHandle`.

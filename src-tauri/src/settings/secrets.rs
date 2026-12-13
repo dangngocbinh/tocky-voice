@@ -24,7 +24,7 @@ use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 const SERVICE: &str = "pro.mecode.tockyvoice";
 const VAULT_FILE: &str = "credentials.json";
@@ -39,6 +39,27 @@ static USE_KEYCHAIN: AtomicBool = AtomicBool::new(false);
 pub fn configure(vault_dir: PathBuf, use_keychain: bool) {
     let _ = VAULT_PATH.set(vault_dir.join(VAULT_FILE));
     USE_KEYCHAIN.store(use_keychain, Ordering::Relaxed);
+    forget_cached();
+}
+
+/// Keys already read this session, so a take does not go back to the store each time.
+///
+/// Every press of the dictation key read the provider key from disk or the OS
+/// keychain on the thread that handles the hotkey. The keychain is the slow one: a
+/// round trip to Secret Service over D-Bus on Linux, a Keychain query on macOS — and
+/// on an unsigned macOS build, a password prompt per read. Only keys that were found
+/// are kept, so a store that was briefly unreachable is asked again next time. Every
+/// write below empties it.
+static CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+
+fn cache() -> &'static Mutex<HashMap<String, String>> {
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn forget_cached() {
+    if let Ok(mut cached) = cache().lock() {
+        cached.clear();
+    }
 }
 
 fn use_keychain() -> bool {
@@ -58,6 +79,7 @@ pub fn set_key(account: &str, value: &str) -> Result<()> {
     if value.trim().is_empty() {
         return delete_key(account);
     }
+    forget_cached();
     if use_keychain() {
         keychain_entry(account)?
             .set_password(value)
@@ -68,12 +90,19 @@ pub fn set_key(account: &str, value: &str) -> Result<()> {
 }
 
 pub fn get_key(account: &str) -> Option<String> {
+    if let Some(value) = cache().lock().ok().and_then(|c| c.get(account).cloned()) {
+        return Some(value);
+    }
     let value = if use_keychain() {
         keychain_entry(account).ok()?.get_password().ok()
     } else {
         vault_read().ok()?.get(account).cloned()
     };
-    value.filter(|v| !v.trim().is_empty())
+    let value = value.filter(|v| !v.trim().is_empty())?;
+    if let Ok(mut cached) = cache().lock() {
+        cached.insert(account.to_string(), value.clone());
+    }
+    Some(value)
 }
 
 pub fn has_key(account: &str) -> bool {
@@ -81,6 +110,7 @@ pub fn has_key(account: &str) -> bool {
 }
 
 pub fn delete_key(account: &str) -> Result<()> {
+    forget_cached();
     if use_keychain() {
         return match keychain_entry(account)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
@@ -103,6 +133,7 @@ pub fn migrate_to(use_keychain_now: bool, accounts: &[&str]) -> Result<()> {
         .collect();
 
     USE_KEYCHAIN.store(use_keychain_now, Ordering::Relaxed);
+    forget_cached();
 
     // …then write under the new one. A failure here leaves the old copy in place.
     for (account, value) in existing {

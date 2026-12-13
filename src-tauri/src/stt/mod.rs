@@ -15,36 +15,54 @@ use crate::settings::{SttProviderKind, SttSettings};
 use anyhow::{anyhow, Context, Result};
 use futures_util::{SinkExt, StreamExt};
 use std::net::SocketAddr;
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::http::Request;
 use tokio_tungstenite::tungstenite::Message;
-use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
+use tokio_tungstenite::{Connector, MaybeTlsStream, WebSocketStream};
 
 /// How long to keep reading after we tell the provider we're done talking.
-const DRAIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
+const DRAIN_TIMEOUT: Duration = Duration::from_secs(8);
 
-/// How long to wait for the socket to open.
+/// How long one attempt to open the socket may take.
 ///
 /// A stalled TLS handshake, a hung proxy or a captive portal never errors on its own,
 /// and an unbounded connect means the take records with no partials and only reveals
-/// itself as a hang at stop time. This is the budget for the whole of [`connect`], the
-/// address attempts included.
-const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+/// itself as a hang at stop time. This bounds a single [`connect`], the address
+/// attempts included; [`CONNECT_BUDGET`] bounds all of them together.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
+
+/// Total time spent opening the socket, retries included.
+///
+/// Audio keeps queueing in the take's channel while this runs, so a retry costs the
+/// user nothing they said — the first words simply reach the provider a little late.
+/// Kept under the session's 20 s finalize window with room for the drain, so a take
+/// stopped mid-retry still ends on its own.
+const CONNECT_BUDGET: Duration = Duration::from_secs(12);
+
+/// Attempts to open the socket before giving up, with the pause before each retry.
+///
+/// One failed connect used to end the take with "could not create connection". On a
+/// busy machine or a flaky link the first attempt is exactly the one most likely to
+/// fail — a DNS answer that arrives late, a TLS handshake starved of CPU — while the
+/// second, a moment later, goes straight through.
+const CONNECT_RETRY_DELAYS: [Duration; 2] = [Duration::from_millis(300), Duration::from_millis(900)];
 
 /// Head start one address gets before the next one is raced alongside it, per RFC 8305.
 ///
 /// Long enough that a healthy link wins outright and only one connection is ever opened,
 /// short enough that a dead family costs a quarter second rather than the whole budget.
-const ATTEMPT_DELAY: std::time::Duration = std::time::Duration::from_millis(250);
+const ATTEMPT_DELAY: Duration = Duration::from_millis(250);
 
 /// How long any single write to the socket may take.
 ///
 /// Sends stall rather than fail when the far end stops reading and the kernel buffer
 /// fills, which is what a half-dead connection looks like. This is awaited inside the
 /// same `select!` that reads results, so a stalled write freezes the whole take.
-const SEND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// Smallest audio frame worth putting on the wire, in bytes of 16 kHz mono PCM16.
 ///
@@ -122,10 +140,128 @@ async fn connect(request: Request<()>) -> Result<WebSocketStream<MaybeTlsStream<
         }
         None => connect_tcp(&host, port).await?,
     };
-    let (ws, _) = tokio_tungstenite::client_async_tls_with_config(request, stream, None, None)
+    let connector = tls_connector().await;
+    let (ws, _) = tokio_tungstenite::client_async_tls_with_config(request, stream, None, connector)
         .await
         .context("websocket handshake")?;
     Ok(ws)
+}
+
+/// The TLS settings every take reuses, built once.
+///
+/// Left to itself `tokio-tungstenite` rebuilds them on every connection, and that
+/// means reading the operating system's whole certificate store — a synchronous
+/// walk of the Keychain on macOS or the certificate store on Windows that runs to
+/// hundreds of milliseconds, and to seconds on a machine that is short of memory.
+/// It ran on the async runtime in the middle of [`connect`], so every press of the
+/// dictation key paid for it before the first word could be sent, and on a slow
+/// machine it was enough on its own to push the connect past its timeout.
+static TLS_CONFIG: OnceLock<Option<Arc<rustls::ClientConfig>>> = OnceLock::new();
+
+fn load_tls_config() -> Option<Arc<rustls::ClientConfig>> {
+    let started = Instant::now();
+    let rustls_native_certs::CertificateResult { certs, errors, .. } =
+        rustls_native_certs::load_native_certs();
+    if !errors.is_empty() {
+        log::warn!("some system root certificates could not be read: {errors:?}");
+    }
+    let mut roots = rustls::RootCertStore::empty();
+    let (added, ignored) = roots.add_parsable_certificates(certs);
+    if added == 0 {
+        // Leave it to tokio-tungstenite, which reports a missing store with a clearer
+        // error than an empty root list would produce at handshake time.
+        log::warn!("no usable system root certificates ({ignored} ignored)");
+        return None;
+    }
+    let config = rustls::ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_safe_default_protocol_versions()
+    .map_err(|e| log::warn!("could not build the TLS settings: {e}"))
+    .ok()?
+    .with_root_certificates(roots)
+    .with_no_client_auth();
+    log::info!(
+        "loaded {added} root certificates in {} ms",
+        started.elapsed().as_millis()
+    );
+    Some(Arc::new(config))
+}
+
+/// Builds the shared TLS settings now, so the first take does not wait for them.
+/// Blocking — call it from a background thread at startup.
+pub fn warm_up() {
+    let _ = TLS_CONFIG.get_or_init(load_tls_config);
+}
+
+/// The shared TLS settings, built off the async runtime if nobody has yet.
+async fn tls_connector() -> Option<Connector> {
+    let config = match TLS_CONFIG.get() {
+        Some(config) => config.clone(),
+        None => tokio::task::spawn_blocking(|| TLS_CONFIG.get_or_init(load_tls_config).clone())
+            .await
+            .ok()
+            .flatten(),
+    };
+    config.map(Connector::Rustls)
+}
+
+/// Opens the socket, retrying failures a retry can fix within [`CONNECT_BUDGET`].
+///
+/// Takes `&mut` only because a shared reference to a `Send`-but-not-`Sync` protocol
+/// cannot be held across an await in a task that has to be `Send`.
+async fn connect_with_retry(
+    protocol: &mut dyn WsProtocol,
+) -> Result<WebSocketStream<MaybeTlsStream<TcpStream>>> {
+    let deadline = Instant::now() + CONNECT_BUDGET;
+    let mut attempt = 0usize;
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        let budget = remaining.min(CONNECT_TIMEOUT);
+        let result = match tokio::time::timeout(budget, connect(protocol.request()?)).await {
+            Ok(result) => result,
+            Err(_) => Err(anyhow!(
+                "the speech provider did not answer within {}s — check your connection",
+                budget.as_secs()
+            )),
+        };
+        let error = match result {
+            Ok(ws) => {
+                if attempt > 0 {
+                    log::info!("connected to the speech provider on attempt {}", attempt + 1);
+                }
+                return Ok(ws);
+            }
+            Err(e) => e,
+        };
+
+        let Some(delay) = CONNECT_RETRY_DELAYS.get(attempt).copied() else {
+            return Err(error);
+        };
+        if !is_retryable(&error) {
+            return Err(error);
+        }
+        // Not worth starting an attempt with less than a second to run.
+        if deadline.saturating_duration_since(Instant::now()) < delay + Duration::from_secs(1) {
+            return Err(error);
+        }
+        log::warn!("speech provider connect failed, retrying: {error:#}");
+        tokio::time::sleep(delay).await;
+        attempt += 1;
+    }
+}
+
+/// Whether trying again could help. The provider turning the request down — a wrong
+/// key, an unknown model, a used-up quota — comes back the same every time, and
+/// retrying it would only delay the message that says what to fix.
+fn is_retryable(error: &anyhow::Error) -> bool {
+    use tokio_tungstenite::tungstenite::Error as WsError;
+    !error.chain().any(|cause| {
+        matches!(
+            cause.downcast_ref::<WsError>(),
+            Some(WsError::Http(response)) if response.status().is_client_error()
+        )
+    })
 }
 
 /// Connects to the first address that answers, giving each one an [`ATTEMPT_DELAY`] head start
@@ -214,6 +350,38 @@ fn interleave_families(addrs: &mut Vec<SocketAddr>) {
 mod connect_tests {
     use super::*;
 
+    fn http_error(status: u16) -> anyhow::Error {
+        let response = tokio_tungstenite::tungstenite::http::Response::builder()
+            .status(status)
+            .body(None)
+            .expect("response");
+        anyhow::Error::new(tokio_tungstenite::tungstenite::Error::Http(response))
+            .context("websocket handshake")
+    }
+
+    /// A rejected key answers the same on every try; retrying only delays saying so.
+    #[test]
+    fn a_refused_request_is_not_retried() {
+        assert!(!is_retryable(&http_error(401)));
+        assert!(!is_retryable(&http_error(403)));
+    }
+
+    #[test]
+    fn network_and_server_failures_are_retried() {
+        assert!(is_retryable(&http_error(503)));
+        assert!(is_retryable(&anyhow!("connecting to api.soniox.com:443")));
+        let io = std::io::Error::new(std::io::ErrorKind::ConnectionReset, "reset");
+        assert!(is_retryable(&anyhow::Error::new(io).context("websocket handshake")));
+    }
+
+    /// Retries plus the drain must still fit inside the session's finalize window,
+    /// or a take stopped mid-retry would be cut off by the outer timeout instead.
+    #[test]
+    fn the_connect_budget_leaves_room_for_the_drain() {
+        assert!(CONNECT_BUDGET + DRAIN_TIMEOUT <= Duration::from_secs(20));
+        assert!(CONNECT_TIMEOUT <= CONNECT_BUDGET);
+    }
+
     fn addrs(list: &[&str]) -> Vec<SocketAddr> {
         list.iter().map(|a| a.parse().expect("addr")).collect()
     }
@@ -275,15 +443,8 @@ pub async fn run_stream(
     mut audio_rx: UnboundedReceiver<Vec<u8>>,
     events: UnboundedSender<SttEvent>,
 ) -> Result<StreamOutcome> {
-    let request = protocol.request()?;
-    let ws = tokio::time::timeout(CONNECT_TIMEOUT, connect(request))
+    let ws = connect_with_retry(protocol.as_mut())
         .await
-        .map_err(|_| {
-            anyhow!(
-                "the speech provider did not answer within {}s — check your connection",
-                CONNECT_TIMEOUT.as_secs()
-            )
-        })?
         .context("connecting to speech provider")?;
     let (mut writer, mut reader) = ws.split();
 

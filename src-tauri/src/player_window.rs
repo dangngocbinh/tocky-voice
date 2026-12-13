@@ -38,14 +38,15 @@ fn window(app: &AppHandle) -> Option<WebviewWindow> {
 /// stealing focus here would break arrow-key scrolling in whatever the user was
 /// reading.
 pub fn show(app: &AppHandle, saved: Option<(f64, f64)>) {
-    let Some(window) = window(app) else {
-        log::warn!("player window is missing");
-        return;
-    };
+    // Built on first use: most people never turn read-aloud on, and a web view kept
+    // hidden for them all session long is memory spent on nothing.
+    crate::with_window(app, LABEL, move |window| show_window(window, saved));
+}
 
+fn show_window(window: &WebviewWindow, saved: Option<(f64, f64)>) {
     let position = saved
-        .filter(|&(x, y)| is_position_visible(&window, x, y))
-        .or_else(|| default_position(&window));
+        .filter(|&(x, y)| is_position_visible(window, x, y))
+        .or_else(|| default_position(window));
 
     if let Some((x, y)) = position {
         if let Err(e) = window.set_position(PhysicalPosition::new(x, y)) {
