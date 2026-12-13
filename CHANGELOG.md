@@ -9,6 +9,34 @@ notes are read by users, not by the people who wrote the code. English goes in a
 `### English` subsection at the end of the same release, as the secondary version.
 Entries before 0.4.0 predate this and are English only.
 
+## [Unreleased]
+
+### Cải thiện
+
+- **Mở máy lên là app chạy ngầm, không bật cửa sổ.** Tocky Voice giờ chỉ hiện biểu
+  tượng nhỏ ở khay hệ thống (thanh menu trên macOS). Cửa sổ cài đặt chỉ mở khi bạn bấm
+  **Cài đặt…** trong menu đó, hoặc lần đầu dùng khi chưa cài đặt xong.
+- **Nhẹ hơn khi chạy ngầm.** Cửa sổ cài đặt và thanh đọc to chỉ được tạo khi cần, và
+  đóng cửa sổ cài đặt là giải phóng bộ nhớ của nó luôn. Bảng ghi âm chỉ nạp phần mã của
+  chính nó.
+- **Bấm nói là vào việc nhanh hơn, nhất là trên máy chậm.** App nạp sẵn chứng chỉ bảo
+  mật của máy lúc khởi động thay vì nạp lại mỗi lần bấm nói, và nhớ key trong lúc chạy
+  thay vì đọc lại mỗi lần.
+- **Ít lỗi "không kết nối được" hơn.** Nếu lần kết nối đầu tới nhà cung cấp giọng nói
+  bị hụt, app tự thử lại tối đa 2 lần nữa. Bạn cứ nói bình thường trong lúc đó, không
+  mất chữ nào. Key sai hay hết hạn mức thì vẫn báo ngay, không thử lại.
+
+### English
+
+- The app now starts in the tray with no window; Settings opens from the tray menu, or
+  on first run until setup is finished.
+- Lighter while idle: the settings window and read-aloud player are created on demand,
+  closing Settings frees it, and the overlay loads only its own code.
+- Faster start of dictation on slow machines: system root certificates are loaded once
+  at startup instead of on every take, and API keys are cached for the session.
+- Fewer "could not connect" errors: a failed connect is retried up to twice, while
+  your speech keeps buffering; a rejected key or quota is still reported at once.
+
 ## [0.5.6] - 2026-11-17
 
 ### Mới

@@ -7,7 +7,7 @@
  * theme is applied the same way, so switching it repaints the floating panels too.
  */
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./lib/api";
@@ -15,9 +15,19 @@ import { dictionaryFor, resolveLanguage, TranslationContext } from "./lib/i18n";
 import type { UiLanguage } from "./lib/i18n";
 import { useTheme } from "./lib/theme";
 import type { UiTheme } from "./lib/theme";
-import { OverlayPanel } from "./overlay-panel";
-import { PlayerPanel } from "./player-panel";
-import { SettingsApp } from "./settings-app";
+
+// Each window loads only the code for what it shows. The overlay is built at startup
+// and sits in memory all session; it has no use for the settings screen, the
+// onboarding flow and every editor behind them, which make up most of the bundle.
+const OverlayPanel = lazy(() =>
+  import("./overlay-panel").then((m) => ({ default: m.OverlayPanel })),
+);
+const PlayerPanel = lazy(() =>
+  import("./player-panel").then((m) => ({ default: m.PlayerPanel })),
+);
+const SettingsApp = lazy(() =>
+  import("./settings-app").then((m) => ({ default: m.SettingsApp })),
+);
 
 export function AppRoot() {
   const label = getCurrentWebviewWindow().label;
@@ -46,13 +56,15 @@ export function AppRoot() {
 
   return (
     <TranslationContext.Provider value={dictionaryFor(resolveLanguage(preference))}>
-      {label === "overlay" ? (
-        <OverlayPanel />
-      ) : label === "player" ? (
-        <PlayerPanel />
-      ) : (
-        <SettingsApp />
-      )}
+      <Suspense fallback={null}>
+        {label === "overlay" ? (
+          <OverlayPanel />
+        ) : label === "player" ? (
+          <PlayerPanel />
+        ) : (
+          <SettingsApp />
+        )}
+      </Suspense>
     </TranslationContext.Provider>
   );
 }

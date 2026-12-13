@@ -5361,6 +5361,8 @@ dependencies = [
  "objc2-app-kit 0.2.2",
  "reqwest 0.12.28",
  "rodio",
+ "rustls",
+ "rustls-native-certs",
  "serde",
  "serde_json",
  "sys-locale",
