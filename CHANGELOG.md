@@ -19,6 +19,10 @@ Entries before 0.4.0 predate this and are English only.
 - **Nhẹ hơn khi chạy ngầm.** Cửa sổ cài đặt và thanh đọc to chỉ được tạo khi cần, và
   đóng cửa sổ cài đặt là giải phóng bộ nhớ của nó luôn. Bảng ghi âm chỉ nạp phần mã của
   chính nó.
+- **Chạy ngầm chỉ còn vài chục MB.** Bảng ghi âm không còn nằm sẵn trong bộ nhớ nữa:
+  nó được tạo khi bạn bấm nói và tự giải phóng sau 1 phút không dùng (thanh đọc to
+  cũng vậy). Nói liên tục thì không có gì thay đổi; sau một quãng nghỉ, lần nói đầu
+  bảng hiện chậm hơn một nhịp nhưng thu âm và nhận giọng vẫn bắt đầu ngay.
 - **Bấm nói là vào việc nhanh hơn, nhất là trên máy chậm.** App nạp sẵn chứng chỉ bảo
   mật của máy lúc khởi động thay vì nạp lại mỗi lần bấm nói, và nhớ key trong lúc chạy
   thay vì đọc lại mỗi lần.
@@ -32,6 +36,9 @@ Entries before 0.4.0 predate this and are English only.
   on first run until setup is finished.
 - Lighter while idle: the settings window and read-aloud player are created on demand,
   closing Settings frees it, and the overlay loads only its own code.
+- Much lower idle memory: the recording overlay (and read-aloud player) web view is
+  built when needed and destroyed after a minute hidden. The first take after a pause
+  shows the panel slightly later; audio capture and STT start immediately.
 - Faster start of dictation on slow machines: system root certificates are loaded once
   at startup instead of on every take, and API keys are cached for the session.
 - Fewer "could not connect" errors: a failed connect is retried up to twice, while
