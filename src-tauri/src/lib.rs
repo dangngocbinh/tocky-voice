@@ -201,6 +201,8 @@ pub fn run() {
             commands::open_accessibility_settings,
             commands::open_url,
             commands::test_llm,
+            commands::generate_filter,
+            commands::filter_builder_prompt,
             commands::test_stt_key,
             commands::list_stt_models,
             commands::list_models,

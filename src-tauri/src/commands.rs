@@ -271,6 +271,46 @@ pub async fn test_llm(app: AppHandle) -> Result<String, String> {
     .map_err(to_err)
 }
 
+/// Turns a spoken or typed request into a filter (name + prompt) using the global LLM.
+/// Does not save anything; the frontend decides whether to keep the result.
+#[tauri::command]
+pub async fn generate_filter(
+    app: AppHandle,
+    request: String,
+    ui_language: String,
+) -> Result<crate::refine::filter_builder::GeneratedFilter, String> {
+    use crate::refine::filter_builder;
+    if request.trim().is_empty() {
+        return Err("request is empty".into());
+    }
+    let llm = crate::state::settings_snapshot(&app).llm.clone();
+    let preset = defaults::preset(&llm.preset)
+        .ok_or_else(|| format!("unknown LLM preset: {}", llm.preset))?;
+    let api_key = if preset.needs_key {
+        match secrets::get_key(preset.secret_key) {
+            Some(k) => Some(k),
+            None => return Err("no AI key configured: add one in Settings first".into()),
+        }
+    } else {
+        None
+    };
+    let raw = crate::refine::refine(crate::refine::RefineRequest {
+        system_prompt: filter_builder::system_prompt(&ui_language),
+        transcript: request,
+        llm,
+        api_key,
+    })
+    .await
+    .map_err(to_err)?;
+    filter_builder::parse_filter(&raw).map_err(to_err)
+}
+
+/// Copy-paste meta-prompt for building a filter in ChatGPT/Claude on the web.
+#[tauri::command]
+pub fn filter_builder_prompt(ui_language: String) -> String {
+    crate::refine::filter_builder::copy_paste_prompt(&ui_language)
+}
+
 /// Checks the saved speech credential against the provider, the way [`test_llm`] does
 /// for the AI side. Opens a real stream so a rejected key, an unknown model or an empty
 /// balance is reported here rather than as a dictation that quietly produces nothing.
