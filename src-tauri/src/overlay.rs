@@ -6,6 +6,7 @@
 //! stays frontmost, so the paste keystroke lands there and not here.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 
 pub const LABEL: &str = "overlay";
@@ -39,6 +40,20 @@ pub fn set_suppressed(suppressed: bool) {
 /// their last take was cut short.
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
+/// How long the panel stays hidden before its web view is destroyed. A web view idling
+/// in the background is the single biggest part of the app's memory (a whole WebKit /
+/// WebView2 process), so it is only kept for as long as another take is likely to
+/// follow. Dictating again within this window reuses it; later, it is rebuilt.
+const IDLE_DESTROY_AFTER: Duration = Duration::from_secs(60);
+
+/// A fresh page cannot see events emitted before it finished loading, so the state of
+/// the take in progress is replayed to it at these delays after it was built.
+const REPLAY_AT: [Duration; 3] = [
+    Duration::from_millis(500),
+    Duration::from_millis(1500),
+    Duration::from_millis(3500),
+];
+
 fn window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(LABEL)
 }
@@ -59,15 +74,40 @@ pub fn show(app: &AppHandle) -> u64 {
     if SUPPRESSED.load(Ordering::Relaxed) {
         return generation;
     }
-    let Some(window) = window(app) else {
-        log::warn!("overlay window is missing");
-        return generation;
-    };
-    position_bottom_center(&window);
-    if let Err(e) = window.show() {
-        log::warn!("could not show the overlay: {e}");
-    }
+    // The window is built on demand (see `IDLE_DESTROY_AFTER`), on a background task
+    // — building a web view can take a while and must never hold up the caller, which
+    // is starting audio capture and the speech connection right now.
+    let freshly_built = window(app).is_none();
+    crate::with_window(app, LABEL, move |window| {
+        let app = window.app_handle().clone();
+        // The take ended (or another began) while the window was being built.
+        if GENERATION.load(Ordering::Relaxed) != generation {
+            schedule_destroy(&app);
+            return;
+        }
+        position_bottom_center(window);
+        if let Err(e) = window.show() {
+            log::warn!("could not show the overlay: {e}");
+        }
+        if freshly_built {
+            replay_state(app, generation);
+        }
+    });
     generation
+}
+
+/// Re-sends the take's current status and error to a page that has only just loaded
+/// and so missed them.
+fn replay_state(app: AppHandle, generation: u64) {
+    tauri::async_runtime::spawn(async move {
+        for delay in REPLAY_AT {
+            tokio::time::sleep(delay).await;
+            if GENERATION.load(Ordering::Relaxed) != generation {
+                return;
+            }
+            crate::state::replay_last_to(&app, LABEL);
+        }
+    });
 }
 
 pub fn hide(app: &AppHandle) {
@@ -75,7 +115,26 @@ pub fn hide(app: &AppHandle) {
         if let Err(e) = window.hide() {
             log::warn!("could not hide the overlay: {e}");
         }
+        schedule_destroy(app);
     }
+}
+
+/// Destroys the window if it is still hidden after [`IDLE_DESTROY_AFTER`]. Any `show`
+/// in between bumps [`GENERATION`] and so cancels this.
+fn schedule_destroy(app: &AppHandle) {
+    let generation = GENERATION.load(Ordering::Relaxed);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(IDLE_DESTROY_AFTER).await;
+        if GENERATION.load(Ordering::Relaxed) != generation {
+            return;
+        }
+        if let Some(window) = window(&app) {
+            if let Err(e) = window.destroy() {
+                log::warn!("could not destroy the idle overlay: {e}");
+            }
+        }
+    });
 }
 
 /// Places the overlay near the bottom of whichever monitor currently holds it,

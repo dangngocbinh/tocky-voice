@@ -141,12 +141,11 @@ pub fn run() {
             // Runtime 152, which starts the page sooner. Nothing below this line may
             // move above it without re-opening that hole.
             //
-            // Only the recording overlay is built up front. Each window is a whole web
-            // view — its own browser process on Windows, tens of megabytes apiece — and
-            // the overlay is the one that has to appear the instant the dictation key
-            // is pressed. The settings window and the read-aloud player are built the
-            // first time they are asked for (see `ensure_window`).
-            build_window(&handle, overlay::LABEL)?;
+            // No window is built up front. Each one is a whole web view — its own
+            // browser processes, over a hundred megabytes together — so the settings
+            // window, the recording overlay and the read-aloud player are all built the
+            // first time they are asked for (see `ensure_window`), and the latter two
+            // are destroyed again after sitting hidden for a while.
 
             // The app starts in the tray: no window, just the icon. Someone who has not
             // finished setting up is the exception — with no key and no hotkey they
