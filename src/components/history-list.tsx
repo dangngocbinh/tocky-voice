@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
 import { useT } from "../lib/i18n";
+import { useFilterName } from "../lib/use-filter-name";
 import type { HistoryEntry } from "../lib/types";
 
 /** Roughly the clamp height in `.log__text--clamped`; longer entries get a "read more". */
@@ -17,6 +18,7 @@ export function HistoryList() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [reading, setReading] = useState<HistoryEntry | null>(null);
   const t = useT();
+  const nameOf = useFilterName();
 
   const reload = useCallback(() => {
     api.getHistory().then(setEntries).catch(() => setEntries([]));
@@ -62,7 +64,7 @@ export function HistoryList() {
               <article key={entry.id} className="log__item">
                 <header className="log__head">
                   <span>{new Date(entry.created_at).toLocaleString()}</span>
-                  <span className="chip">{entry.mode_name}</span>
+                  <span className="chip">{nameOf({ id: entry.mode_id, name: entry.mode_name })}</span>
                   <span>{entry.duration_secs.toFixed(1)}s</span>
                   <span>{entry.stt_provider}</span>
                   {entry.audio_path && <span className="chip">audio</span>}
@@ -160,6 +162,7 @@ function ReaderSheet({
 }) {
   const [showRaw, setShowRaw] = useState(false);
   const t = useT();
+  const nameOf = useFilterName();
   const text = showRaw ? entry.raw_text : entry.final_text;
 
   useEffect(() => {
@@ -176,7 +179,7 @@ function ReaderSheet({
       <div className="sheet__panel" onClick={(e) => e.stopPropagation()}>
         <header className="sheet__head">
           <span>{new Date(entry.created_at).toLocaleString()}</span>
-          <span className="chip">{entry.mode_name}</span>
+          <span className="chip">{nameOf({ id: entry.mode_id, name: entry.mode_name })}</span>
           <span>{entry.duration_secs.toFixed(1)}s</span>
           <span>{text.length.toLocaleString()} {t.history.chars}</span>
         </header>

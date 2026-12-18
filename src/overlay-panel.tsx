@@ -1,29 +1,70 @@
 /**
  * The floating readout shown while dictating from another app.
  *
- * Everything except the two buttons is click-through by design: this window must not
- * take keyboard focus, or the paste keystroke lands here instead of in the app the
- * user was typing into. The buttons are safe because the previously-frontmost app is
- * reactivated before the keystroke — see `focus.rs`.
+ * It must never take keyboard focus, or the paste keystroke lands here instead of in
+ * the app the user was typing into — the window is made unfocusable (`overlay.rs`), and
+ * on macOS the previously-frontmost app is reactivated before the keystroke
+ * (`focus.rs`). Within that, the panel can be grabbed anywhere and dragged off
+ * whatever it is covering, and shrunk to a one-line bar for when the screen behind it
+ * is what is being talked about.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as api from "./lib/api";
 import { formatAccelerator } from "./lib/format-accelerator";
 import { useDictationEvents, useElapsed } from "./lib/use-dictation-events";
 import { useT } from "./lib/i18n";
+import { useFilterName } from "./lib/use-filter-name";
 import { formatError } from "./lib/format-error";
-import { CheckIcon, CopyIcon } from "./components/icons";
+import { CheckIcon, CopyIcon, GrowIcon, ShrinkIcon } from "./components/icons";
 import { Waveform } from "./components/waveform";
 import type { AppSettings } from "./lib/types";
 
+/** Remembered by the page so the choice survives the window being destroyed when idle. */
+const COMPACT_KEY = "tocky.overlay.compact";
+
+/**
+ * Full panel or slim bar. The choice is sent to the backend, which resizes the window
+ * around the panel's bottom-centre.
+ */
+function useCompact(): [boolean, () => void] {
+  const [compact, setCompact] = useState(() => localStorage.getItem(COMPACT_KEY) === "1");
+  useEffect(() => {
+    api.setOverlayCompact(compact).catch(() => undefined);
+  }, [compact]);
+  const toggle = () =>
+    setCompact((was) => {
+      localStorage.setItem(COMPACT_KEY, was ? "0" : "1");
+      return !was;
+    });
+  return [compact, toggle];
+}
+
+/**
+ * Starts moving the window when the panel is pressed anywhere but a button. Done by
+ * hand rather than with `data-tauri-drag-region`, whose double-click maximizes the
+ * window — and a maximized recording panel would cover the whole screen.
+ */
+function startDrag(e: MouseEvent) {
+  if (e.button !== 0 || e.detail > 1) return;
+  if ((e.target as HTMLElement).closest("button")) return;
+  e.preventDefault();
+  api.overlayDragged().catch(() => undefined);
+  getCurrentWindow()
+    .startDragging()
+    .catch(() => undefined);
+}
+
 export function OverlayPanel() {
-  const { phase, modeName, transcript, partial, levels, startedAt, error } =
+  const { phase, modeId, modeName, transcript, partial, levels, startedAt, error } =
     useDictationEvents();
+  const nameOf = useFilterName();
   const elapsed = useElapsed(startedAt);
   const t = useT();
   const textRef = useRef<HTMLDivElement>(null);
+  const [compact, toggleCompact] = useCompact();
 
   // Keep the newest words in view. The panel is a fixed height, so on a long dictation
   // the beginning scrolls away rather than the end being clipped — what you just said
@@ -38,14 +79,51 @@ export function OverlayPanel() {
   // be a button that quietly disagrees with the panel above it.
   const onScreen = [transcript, partial].filter(Boolean).join(" ");
 
+  const sizeButton = (
+    <button
+      className="overlay__size"
+      onClick={toggleCompact}
+      title={compact ? t.overlay.full : t.overlay.compact}
+      aria-label={compact ? t.overlay.full : t.overlay.compact}
+    >
+      {compact ? <GrowIcon /> : <ShrinkIcon />}
+    </button>
+  );
+
+  if (compact) {
+    return (
+      <div className="overlay overlay--bar" onMouseDown={startDrag}>
+        <span className={`overlay__dot overlay__dot--${phase}`} />
+        <div className="overlay__barwave">
+          <Waveform levels={levels.slice(-12)} active={recording} size="sm" />
+        </div>
+        <span className={`overlay__line${error ? " overlay__line--error" : ""}`}>
+          {/* Right-aligned in a clipping box, so the newest words stay in view and
+              the start of the sentence is what gets cut off. */}
+          <span>{error ? formatError(error, t) : onScreen || t.phase[phase]}</span>
+        </span>
+        {elapsed && <span className="overlay__timer">{elapsed}</span>}
+        {sizeButton}
+        {recording && (
+          <button className="btn-primary overlay__barstop" onClick={() => api.stopRecording()}>
+            {t.dictate.stop}
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="overlay">
+    <div className="overlay" onMouseDown={startDrag}>
       <div className="overlay__top">
         <span className={`overlay__dot overlay__dot--${phase}`} />
         <span className="overlay__phase">{t.phase[phase]}</span>
-        {modeName && <span className="overlay__mode">{modeName}</span>}
+        {modeName && (
+          <span className="overlay__mode">{nameOf({ id: modeId, name: modeName })}</span>
+        )}
         {elapsed && <span className="overlay__timer">{elapsed}</span>}
         {onScreen && <CopyButton text={onScreen} />}
+        {sizeButton}
       </div>
 
       <Waveform levels={levels} active={recording} size="sm" />

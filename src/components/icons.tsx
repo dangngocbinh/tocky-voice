@@ -171,3 +171,51 @@ export const WaveMark = ({ className }: Props) => (
     <path d="M8.8 17.2h4.4" strokeWidth="1.3" />
   </svg>
 );
+
+/** Gear outline after Tabler's "settings" icon (MIT), on its 24px grid. */
+export const GearGlyph = ({ className }: Props) => (
+  <svg {...base} viewBox="0 0 24 24" strokeWidth={1.8} className={className} aria-hidden="true">
+    <path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+
+export const SparkleIcon = ({ className }: Props) => (
+  <svg {...base} className={className} aria-hidden="true">
+    <path d="M7 2.25l1.15 3.1 3.1 1.15-3.1 1.15L7 10.75 5.85 7.65 2.75 6.5l3.1-1.15z" />
+    <path d="M12 9.5l.55 1.45 1.45.55-1.45.55L12 13.5l-.55-1.45L10 11.5l1.45-.55z" />
+  </svg>
+);
+
+export const PassIcon = ({ className }: Props) => (
+  <svg {...base} className={className} aria-hidden="true">
+    <path d="M2.25 8h10.5M9.5 4.75 12.75 8 9.5 11.25" />
+  </svg>
+);
+
+export const KeyboardIcon = ({ className }: Props) => (
+  <svg {...base} className={className} aria-hidden="true">
+    <rect x="1.75" y="4" width="12.5" height="8" rx="1.75" />
+    <path d="M4.5 6.6h.01M7 6.6h.01M9.5 6.6h.01M12 6.6h-.5M4.5 9.4h7" />
+  </svg>
+);
+
+export const ChevronDownIcon = ({ className }: Props) => (
+  <svg {...base} className={className} aria-hidden="true">
+    <path d="M4.5 6.25 8 9.75l3.5-3.5" />
+  </svg>
+);
+
+/** Shrink the recording panel to the slim bar: two corners pulled inwards. */
+export const ShrinkIcon = ({ className }: Props) => (
+  <svg {...base} className={className} aria-hidden="true">
+    <path d="M6.5 2.5v4h-4M9.5 13.5v-4h4M6.5 6.5 2.5 2.5M9.5 9.5l4 4" />
+  </svg>
+);
+
+/** Grow the slim bar back to the full panel: two corners pushed outwards. */
+export const GrowIcon = ({ className }: Props) => (
+  <svg {...base} className={className} aria-hidden="true">
+    <path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5l-4 4M2.5 13.5l4-4" />
+  </svg>
+);

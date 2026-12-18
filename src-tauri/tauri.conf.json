@@ -29,7 +29,7 @@
         "width": 518,
         "height": 250,
         "visible": false,
-        "resizable": false,
+        "resizable": true,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,

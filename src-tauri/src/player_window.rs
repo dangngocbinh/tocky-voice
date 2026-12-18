@@ -5,6 +5,8 @@
 //! covers bottom-right on a default macOS setup — a control bar hidden behind the Dock
 //! is a control bar you cannot press.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
 
 pub const LABEL: &str = "player";
@@ -26,6 +28,13 @@ const MENU_BAR_ALLOWANCE: f64 = 32.0;
 #[cfg(not(target_os = "macos"))]
 const MENU_BAR_ALLOWANCE: f64 = 0.0;
 
+/// Hidden this long, the web view is destroyed to give its memory back; the next read
+/// session builds it again. Same reasoning as the dictation overlay.
+const IDLE_DESTROY_AFTER: Duration = Duration::from_secs(60);
+
+/// Bumped on every show, so a pending destroy can tell the player came back.
+static GENERATION: AtomicU64 = AtomicU64::new(0);
+
 fn window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(LABEL)
 }
@@ -40,6 +49,7 @@ fn window(app: &AppHandle) -> Option<WebviewWindow> {
 pub fn show(app: &AppHandle, saved: Option<(f64, f64)>) {
     // Built on first use: most people never turn read-aloud on, and a web view kept
     // hidden for them all session long is memory spent on nothing.
+    GENERATION.fetch_add(1, Ordering::Relaxed);
     crate::with_window(app, LABEL, move |window| show_window(window, saved));
 }
 
@@ -78,6 +88,19 @@ pub fn hide(app: &AppHandle) {
         if let Err(e) = window.hide() {
             log::warn!("could not hide the read-aloud player: {e}");
         }
+        let generation = GENERATION.load(Ordering::Relaxed);
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(IDLE_DESTROY_AFTER).await;
+            if GENERATION.load(Ordering::Relaxed) != generation {
+                return;
+            }
+            if let Some(window) = self::window(&app) {
+                if let Err(e) = window.destroy() {
+                    log::warn!("could not destroy the idle read-aloud player: {e}");
+                }
+            }
+        });
     }
 }
 

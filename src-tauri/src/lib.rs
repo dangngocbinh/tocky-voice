@@ -14,6 +14,7 @@ mod errors;
 mod focus;
 mod history;
 mod hotkeys;
+mod idle_restart;
 mod inject;
 #[cfg(target_os = "macos")]
 mod macos_accessibility;
@@ -34,6 +35,8 @@ use tauri_plugin_autostart::MacosLauncher;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    // Before the single-instance plugin below claims its lock.
+    idle_restart::wait_for_predecessor();
 
     tauri::Builder::default()
         // First, as the plugin requires: it has to claim the single-instance lock
@@ -129,6 +132,7 @@ pub fn run() {
             app.manage(state::AppState::new(settings.clone()));
             hotkeys::apply(&handle, &settings);
             tray::build(&handle, &settings)?;
+            idle_restart::start(&handle);
 
             // The windows are declared in tauri.conf.json with `"create": false` and
             // built here instead, because Tauri creates config windows *before* this
@@ -141,12 +145,11 @@ pub fn run() {
             // Runtime 152, which starts the page sooner. Nothing below this line may
             // move above it without re-opening that hole.
             //
-            // Only the recording overlay is built up front. Each window is a whole web
-            // view — its own browser process on Windows, tens of megabytes apiece — and
-            // the overlay is the one that has to appear the instant the dictation key
-            // is pressed. The settings window and the read-aloud player are built the
-            // first time they are asked for (see `ensure_window`).
-            build_window(&handle, overlay::LABEL)?;
+            // No window is built up front. Each one is a whole web view — its own
+            // browser processes, over a hundred megabytes together — so the settings
+            // window, the recording overlay and the read-aloud player are all built the
+            // first time they are asked for (see `ensure_window`), and the latter two
+            // are destroyed again after sitting hidden for a while.
 
             // The app starts in the tray: no window, just the icon. Someone who has not
             // finished setting up is the exception — with no key and no hotkey they
@@ -196,11 +199,15 @@ pub fn run() {
             commands::delete_history_entry,
             commands::clear_history,
             commands::copy_text,
+            commands::set_overlay_compact,
+            commands::overlay_dragged,
             commands::permission_status,
             commands::can_self_install,
             commands::open_accessibility_settings,
             commands::open_url,
             commands::test_llm,
+            commands::generate_filter,
+            commands::filter_builder_prompt,
             commands::test_stt_key,
             commands::list_stt_models,
             commands::list_models,
@@ -263,6 +270,7 @@ fn build_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<tauri::Web
         .find(|w| w.label == label)
         .cloned()
         .ok_or_else(|| tauri::Error::WindowNotFound)?;
+    idle_restart::note_window_built();
     tauri::WebviewWindowBuilder::from_config(app, &config)?.build()
 }
 

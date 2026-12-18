@@ -24,9 +24,11 @@ pub fn get_settings(state: tauri::State<AppState>) -> AppSettings {
 /// Persists settings and re-applies anything derived from them (hotkeys, autostart)
 /// so a save takes effect immediately without a restart.
 #[tauri::command]
-pub fn save_settings(
+// Async: re-applying shortcuts writes GNOME's keybindings through `gsettings`, and on
+// the window's own thread every toggle in the settings screen stalled the UI.
+pub async fn save_settings(
     app: AppHandle,
-    state: tauri::State<AppState>,
+    state: tauri::State<'_, AppState>,
     settings: AppSettings,
 ) -> Result<(), String> {
     // Move any stored keys before the new preference takes effect, otherwise flipping
@@ -190,6 +192,18 @@ pub fn clear_history(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// Switches the recording panel between the full view and the slim bar.
+#[tauri::command]
+pub fn set_overlay_compact(app: AppHandle, compact: bool) {
+    crate::overlay::set_compact(&app, compact);
+}
+
+/// The recording panel is being dragged; remember where it ends up.
+#[tauri::command]
+pub fn overlay_dragged() {
+    crate::overlay::note_dragged();
+}
+
 #[tauri::command]
 pub fn copy_text(app: AppHandle, text: String) -> Result<(), String> {
     inject::copy(&app, &text).map_err(to_err)
@@ -271,6 +285,46 @@ pub async fn test_llm(app: AppHandle) -> Result<String, String> {
     .map_err(to_err)
 }
 
+/// Turns a spoken or typed request into a filter (name + prompt) using the global LLM.
+/// Does not save anything; the frontend decides whether to keep the result.
+#[tauri::command]
+pub async fn generate_filter(
+    app: AppHandle,
+    request: String,
+    ui_language: String,
+) -> Result<crate::refine::filter_builder::GeneratedFilter, String> {
+    use crate::refine::filter_builder;
+    if request.trim().is_empty() {
+        return Err("request is empty".into());
+    }
+    let llm = crate::state::settings_snapshot(&app).llm.clone();
+    let preset = defaults::preset(&llm.preset)
+        .ok_or_else(|| format!("unknown LLM preset: {}", llm.preset))?;
+    let api_key = if preset.needs_key {
+        match secrets::get_key(preset.secret_key) {
+            Some(k) => Some(k),
+            None => return Err("no AI key configured: add one in Settings first".into()),
+        }
+    } else {
+        None
+    };
+    let raw = crate::refine::refine(crate::refine::RefineRequest {
+        system_prompt: filter_builder::system_prompt(&ui_language),
+        transcript: request,
+        llm,
+        api_key,
+    })
+    .await
+    .map_err(to_err)?;
+    filter_builder::parse_filter(&raw).map_err(to_err)
+}
+
+/// Copy-paste meta-prompt for building a filter in ChatGPT/Claude on the web.
+#[tauri::command]
+pub fn filter_builder_prompt(ui_language: String) -> String {
+    crate::refine::filter_builder::copy_paste_prompt(&ui_language)
+}
+
 /// Checks the saved speech credential against the provider, the way [`test_llm`] does
 /// for the AI side. Opens a real stream so a rejected key, an unknown model or an empty
 /// balance is reported here rather than as a dictation that quietly produces nothing.
@@ -321,9 +375,12 @@ pub fn resume_hotkeys(app: AppHandle, state: tauri::State<AppState>) {
 /// Wayland desktop never delivers a key the app grabbed for itself, so on GNOME the
 /// shortcuts are installed into the desktop instead, and on any other Wayland
 /// compositor the user has to bind them by hand — with the command lines this returns.
+// Async, as are the two below: on GNOME they shell out to `gsettings` dozens of times,
+// and a synchronous command runs on the thread that also draws the window — the whole
+// settings screen froze for the length of the check.
 #[tauri::command]
-pub fn hotkey_delivery(state: tauri::State<AppState>) -> hotkeys::Delivery {
-    let settings = state.settings.lock().expect("settings lock").clone();
+pub async fn hotkey_delivery(app: AppHandle) -> hotkeys::Delivery {
+    let settings = crate::state::settings_snapshot(&app);
     hotkeys::delivery(&settings)
 }
 
@@ -335,20 +392,20 @@ pub fn hotkey_delivery(state: tauri::State<AppState>) -> hotkeys::Delivery {
 /// `current` is the key the field being edited holds right now, if any: without it,
 /// re-recording a shortcut as the value it already has reports a clash with itself.
 #[tauri::command]
-pub fn hotkey_check(
+pub async fn hotkey_check(
+    app: AppHandle,
     accelerator: String,
     current: Option<String>,
-    state: tauri::State<AppState>,
 ) -> hotkeys::HotkeyCheck {
-    let settings = state.settings.lock().expect("settings lock").clone();
+    let settings = crate::state::settings_snapshot(&app);
     hotkeys::check_for_field(&settings, &accelerator, current.as_deref())
 }
 
 /// Combinations that are free on this machine right now, for the user who cannot think
 /// of one that is not already taken.
 #[tauri::command]
-pub fn hotkey_suggestions(state: tauri::State<AppState>) -> Vec<String> {
-    let settings = state.settings.lock().expect("settings lock").clone();
+pub async fn hotkey_suggestions(app: AppHandle) -> Vec<String> {
+    let settings = crate::state::settings_snapshot(&app);
     hotkeys::suggestions(&settings, None, 5)
 }
 

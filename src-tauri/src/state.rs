@@ -58,20 +58,51 @@ pub struct StatusPayload {
     pub mode_name: String,
 }
 
+/// The latest status and error sent to the UI, kept so a window built after they were
+/// emitted (the overlay is created on demand) can be brought up to date.
+static LAST: std::sync::Mutex<(Option<StatusPayload>, Option<crate::errors::ErrorPayload>)> =
+    std::sync::Mutex::new((None, None));
+
+/// Phase of the latest status sent; `Idle` before any take.
+pub fn last_phase() -> Phase {
+    LAST.lock()
+        .ok()
+        .and_then(|l| l.0.as_ref().map(|s| s.phase))
+        .unwrap_or(Phase::Idle)
+}
+
+/// Re-sends the latest status and error to the window under `label` only.
+pub fn replay_last_to(app: &AppHandle, label: &str) {
+    let Ok(last) = LAST.lock().map(|l| l.clone()) else {
+        return;
+    };
+    if let Some(status) = last.0 {
+        let _ = app.emit_to(label, events::STATUS, status);
+    }
+    if let Some(error) = last.1 {
+        let _ = app.emit_to(label, events::ERROR, error);
+    }
+}
+
 pub fn emit_status(app: &AppHandle, phase: Phase, mode_id: &str) {
     let settings = settings_snapshot(app);
     let mode_name = settings
         .mode(mode_id)
         .map(|m| m.name.clone())
         .unwrap_or_else(|| mode_id.to_string());
-    let _ = app.emit(
-        events::STATUS,
-        StatusPayload {
-            phase,
-            mode_id: mode_id.to_string(),
-            mode_name,
-        },
-    );
+    let payload = StatusPayload {
+        phase,
+        mode_id: mode_id.to_string(),
+        mode_name,
+    };
+    if let Ok(mut last) = LAST.lock() {
+        last.0 = Some(payload.clone());
+        // A new take starts clean; an error belongs to the take that raised it.
+        if phase == Phase::Recording {
+            last.1 = None;
+        }
+    }
+    let _ = app.emit(events::STATUS, payload);
 }
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -124,6 +155,9 @@ pub fn emit_error(app: &AppHandle, payload: crate::errors::ErrorPayload) {
     match &payload.detail {
         Some(detail) => log::error!("{:?}: {detail}", payload.kind),
         None => log::error!("{:?}", payload.kind),
+    }
+    if let Ok(mut last) = LAST.lock() {
+        last.1 = Some(payload.clone());
     }
     let _ = app.emit(events::ERROR, payload);
 }

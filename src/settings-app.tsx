@@ -1,10 +1,6 @@
 /**
- * Main window shell.
- *
- * A left rail rather than top tabs: this is a settings-heavy desktop app, and the rail
- * keeps the active section visible while leaving the full width for content. It also
- * gives the window somewhere honest to show live state, so you can tell at a glance
- * whether the app is listening.
+ * Main window shell: a slim header over the flow screen, plus one side panel for
+ * whichever block's settings are open.
  *
  * Edits save automatically on a short debounce. Everything here is small and
  * reversible, and a hotkey change should take effect the moment you finish setting it.
@@ -20,39 +16,11 @@ import { useUpdateCheck } from "./lib/use-update-check";
 import { useT } from "./lib/i18n";
 import { useTheme } from "./lib/theme";
 import { OnboardingFlow } from "./onboarding/onboarding-flow";
-import type { AppSettings, LlmPreset } from "./lib/types";
-import { BehaviourEditor } from "./components/behaviour-editor";
-import { DictationPanel } from "./components/dictation-panel";
-import { HistoryList } from "./components/history-list";
-import { ModesEditor } from "./components/modes-editor";
-import { ProvidersEditor } from "./components/providers-editor";
-import { ReadPanel } from "./components/read-panel";
-import { AboutPanel } from "./components/about-panel";
+import type { AppSettings } from "./lib/types";
 import { UpdateBanner } from "./components/update-banner";
-import {
-  InfoIcon,
-  KeyIcon,
-  LogIcon,
-  MicIcon,
-  ModesIcon,
-  PlugIcon,
-  SpeakerIcon,
-  WaveMark,
-} from "./components/icons";
-
-const SECTIONS = [
-  { id: "dictate", key: "dictate", Icon: MicIcon, dividerBefore: false },
-  { id: "modes", key: "modes", Icon: ModesIcon, dividerBefore: false },
-  { id: "providers", key: "providers", Icon: PlugIcon, dividerBefore: false },
-  { id: "behaviour", key: "hotkeys", Icon: KeyIcon, dividerBefore: false },
-  { id: "history", key: "history", Icon: LogIcon, dividerBefore: false },
-  // Everything from here down is a second group — dictation is the app's main job,
-  // this is the "by the way" row. See ui-spec §1.
-  { id: "read", key: "read", Icon: SpeakerIcon, dividerBefore: true },
-  { id: "about", key: "about", Icon: InfoIcon, dividerBefore: true },
-] as const;
-
-type SectionId = (typeof SECTIONS)[number]["id"];
+import { GearGlyph, InfoIcon, LogIcon, SpeakerIcon, WaveMark } from "./components/icons";
+import { ConfigSheet, type Sheet } from "./flow/config-sheet";
+import { FlowScreen } from "./flow/flow-screen";
 
 const SAVE_DEBOUNCE_MS = 400;
 
@@ -63,9 +31,8 @@ const LOAD_RETRY_MS = 200;
 export function SettingsApp() {
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [section, setSection] = useState<SectionId>("dictate");
+  const [sheet, setSheet] = useState<Sheet | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [presets, setPresets] = useState<LlmPreset[]>([]);
   const [version, setVersion] = useState<string | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const { phase } = useDictationEvents();
@@ -109,7 +76,6 @@ export function SettingsApp() {
       getCurrentWindow().setTitle(`Tocky Voice v${v}`).catch(() => undefined);
     }).catch(() => undefined);
     void loadSettings();
-    api.listLlmPresets().then(setPresets).catch(() => undefined);
     const off = listen(api.EVENTS.settingsChanged, () => {
       if (dirty.current) return;
       api.getSettings().then(setSettings).catch(() => undefined);
@@ -164,7 +130,7 @@ export function SettingsApp() {
       <OnboardingFlow
         settings={settings}
         onSettingsChange={update}
-        onDone={() => setSection("dictate")}
+        onDone={() => setSheet(null)}
       />
     );
   }
@@ -181,85 +147,76 @@ export function SettingsApp() {
       updateCheck.state === "installed");
 
   return (
-    <div className="app">
-      <nav className="rail">
-        <div className="rail__brand">
-          <WaveMark className="rail__mark" />
-          <div>
-            <div className="rail__name">Tocky Voice</div>
-            {/* The version line doubles as the update notice. It is the one place
-                someone already looks to answer "what am I running", so it is also
-                where "there is a newer one" belongs — and it is a button, because
-                seeing the badge should be enough to act on it. */}
-            {updateAvailable ? (
-              <button
-                className="rail__update"
-                onClick={() => setSection("about")}
-                title={`${t.update.newVersionAvailable} v${updateCheck.update?.version}`}
-              >
-                <span className="rail__sub">{version ? `v${version}` : ""}</span>
-                <span className="rail__badge">{t.update.badgeNew}</span>
-              </button>
-            ) : (
-              <span className="rail__sub">{version ? `v${version}` : ""}</span>
-            )}
-          </div>
-        </div>
-
-        {SECTIONS.map(({ id, key, Icon, dividerBefore }) => (
-          <div key={id}>
-            {dividerBefore && <hr className="rail__divider" />}
-            <button
-              className={`rail__item ${section === id ? "rail__item--on" : ""}`}
-              onClick={() => setSection(id)}
-            >
-              <Icon className="rail__icon" />
-              {t.nav[key]}
-            </button>
-          </div>
-        ))}
-
-        <div className="rail__spacer" />
-
-        <div className="rail__status">
+    <div className="app app--flow">
+      <header className="topbar">
+        <WaveMark className="rail__mark" />
+        <span className="rail__name">Tocky Voice</span>
+        {updateAvailable ? (
+          <button
+            className="rail__update"
+            onClick={() => setSheet({ kind: "settings" })}
+            title={`${t.update.newVersionAvailable} v${updateCheck.update?.version}`}
+          >
+            <span className="rail__sub">{version ? `v${version}` : ""}</span>
+            <span className="rail__badge">{t.update.badgeNew}</span>
+          </button>
+        ) : (
+          <span className="rail__sub">{version ? `v${version}` : ""}</span>
+        )}
+        <span className="topbar__status">
           <span className={`rail__pip rail__pip--${pip}`} />
-          {phase === "idle" ? t.nav.idle : t.phase[phase]}
-        </div>
-      </nav>
+          {phase === "idle" ? t.flow.ready : t.phase[phase]}
+        </span>
+        <span className="topbar__spacer" />
+        <button className="topbar__btn" onClick={() => setSheet({ kind: "history" })}>
+          <LogIcon />
+          {t.flow.history}
+        </button>
+        <button className="topbar__btn" onClick={() => setSheet({ kind: "read" })}>
+          <SpeakerIcon />
+          {t.flow.readAloud}
+        </button>
+        <button className="topbar__btn" onClick={() => setSheet({ kind: "about" })}>
+          <InfoIcon />
+          {t.flow.about}
+        </button>
+        <button className="topbar__btn" onClick={() => setSheet({ kind: "settings" })}>
+          <GearGlyph />
+          {t.flow.settings}
+        </button>
+      </header>
 
-      <main className="view">
-        <div className="view__inner">
+      {(saveError || (updateAvailable && !bannerDismissed && updateCheck.update)) && (
+        <div className="topbar__notices">
           {saveError && <div className="notice notice--error">{saveError}</div>}
           {updateAvailable && !bannerDismissed && updateCheck.update && (
             <UpdateBanner
               update={updateCheck}
               version={updateCheck.update.version}
-              onSeeWhatsNew={() => setSection("about")}
+              onSeeWhatsNew={() => setSheet({ kind: "settings" })}
               onDismiss={() => setBannerDismissed(true)}
             />
           )}
-
-          {section === "dictate" && (
-            <DictationPanel settings={settings} onSettingsChange={update} />
-          )}
-          {section === "modes" && (
-            <ModesEditor settings={settings} onSettingsChange={update} />
-          )}
-          {section === "providers" && (
-            <ProvidersEditor settings={settings} onSettingsChange={update} />
-          )}
-          {section === "behaviour" && (
-            <BehaviourEditor settings={settings} onSettingsChange={update} />
-          )}
-          {section === "history" && <HistoryList />}
-          {section === "read" && (
-            <ReadPanel settings={settings} onSettingsChange={update} />
-          )}
-          {section === "about" && (
-            <AboutPanel presets={presets} version={version} update={updateCheck} />
-          )}
         </div>
-      </main>
+      )}
+
+      <div className="app__body">
+        <FlowScreen
+          settings={settings}
+          onSettingsChange={update}
+          onOpen={setSheet}
+        />
+        {sheet && (
+          <ConfigSheet
+            sheet={sheet}
+            settings={settings}
+            onSettingsChange={update}
+            onOpen={setSheet}
+            version={version}
+            update={updateCheck}
+          />
+        )}
+      </div>
     </div>
   );
 }

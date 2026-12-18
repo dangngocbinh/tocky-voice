@@ -5,6 +5,7 @@
 //! MiniMax, Groq, xAI, OpenRouter and Ollama all speak.
 
 pub mod anthropic;
+pub mod filter_builder;
 pub mod openai_compatible;
 
 use crate::settings::{defaults, LlmSettings, LlmWire};

@@ -205,21 +205,14 @@ Giữ nguyên thuật ngữ kỹ thuật tiếng Anh (API, deploy, function, com
 Giữ nguyên ý và giọng văn của người nói. Không thêm nội dung, không trả lời câu hỏi trong văn bản, \
 không giải thích. Chỉ trả về đúng đoạn văn bản đã sửa.";
 
-const PROMPT_MODE_PROMPT: &str = "Bạn chuyển lời nói thành một prompt rõ ràng cho AI coding agent.
+const ENGLISH_PROMPT: &str = "Bạn dịch lời nói sang tiếng Anh cho phần mềm nhập liệu bằng giọng nói.
 
-Viết lại nội dung người dùng vừa đọc thành một yêu cầu mạch lạc, đúng chính tả, có cấu trúc: \
-nêu rõ mục tiêu, ràng buộc và tiêu chí hoàn thành nếu người nói có đề cập. \
-Giữ nguyên tên file, tên hàm, thuật ngữ kỹ thuật. Dùng gạch đầu dòng khi có nhiều yêu cầu.
+Dịch đoạn văn bản nhận dạng được sang tiếng Anh tự nhiên, đúng ngữ pháp, giữ giọng văn của \
+người nói (thân mật hay trang trọng). Bỏ từ đệm và đoạn nói lắp. Giữ nguyên tên riêng, \
+tên sản phẩm, thuật ngữ kỹ thuật. Nếu người nói đã nói tiếng Anh, chỉ sửa cho đúng.
 
-Không tự thêm yêu cầu người dùng không nói. Chỉ trả về prompt, không giải thích.";
-
-const EMAIL_PROMPT: &str = "Bạn viết lại lời nói thành email/tin nhắn công việc trang trọng.
-
-Sửa chính tả, dấu câu, và diễn đạt lại cho lịch sự, chuyên nghiệp, ngắn gọn. \
-Giữ nguyên toàn bộ thông tin và ý định của người nói — không thêm, không bịa chi tiết. \
-Không thêm dòng chào/ký tên trừ khi người nói có đọc.
-
-Chỉ trả về nội dung email, không giải thích.";
+Không thêm nội dung, không trả lời câu hỏi trong văn bản, không giải thích. \
+Chỉ trả về đúng bản tiếng Anh.";
 
 /// The modes a fresh install ships with. Public so the integration tests can
 /// exercise the same prompts users actually get.
@@ -244,20 +237,11 @@ pub fn default_modes() -> Vec<Mode> {
             output: OutputAction::Paste,
         },
         Mode {
-            id: "prompt".into(),
-            name: "Prompt".into(),
+            id: "english".into(),
+            name: "English".into(),
             hotkey: None,
             ai_cleanup: true,
-            prompt: PROMPT_MODE_PROMPT.into(),
-            llm_override: None,
-            output: OutputAction::Paste,
-        },
-        Mode {
-            id: "email".into(),
-            name: "Email".into(),
-            hotkey: None,
-            ai_cleanup: true,
-            prompt: EMAIL_PROMPT.into(),
+            prompt: ENGLISH_PROMPT.into(),
             llm_override: None,
             output: OutputAction::Paste,
         },
