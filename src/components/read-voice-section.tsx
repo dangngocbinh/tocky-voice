@@ -13,7 +13,7 @@ import * as api from "../lib/api";
 import { useT } from "../lib/i18n";
 import { TTS_PROVIDERS } from "../lib/types";
 import type { AppSettings, TtsModel, TtsVoice } from "../lib/types";
-import { KeyField } from "./providers-editor";
+import { KeyField } from "./provider-fields";
 
 interface Props {
   settings: AppSettings;

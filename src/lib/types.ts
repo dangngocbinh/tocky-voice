@@ -372,3 +372,9 @@ export const TTS_PROVIDERS: {
     needsAppId: true,
   },
 ];
+
+/** A filter drafted by the AI from a spoken or typed request. */
+export interface GeneratedFilter {
+  name: string;
+  prompt: string;
+}

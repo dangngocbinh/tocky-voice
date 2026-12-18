@@ -14,6 +14,7 @@ mod errors;
 mod focus;
 mod history;
 mod hotkeys;
+mod idle_restart;
 mod inject;
 #[cfg(target_os = "macos")]
 mod macos_accessibility;
@@ -34,6 +35,8 @@ use tauri_plugin_autostart::MacosLauncher;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+    // Before the single-instance plugin below claims its lock.
+    idle_restart::wait_for_predecessor();
 
     tauri::Builder::default()
         // First, as the plugin requires: it has to claim the single-instance lock
@@ -129,6 +132,7 @@ pub fn run() {
             app.manage(state::AppState::new(settings.clone()));
             hotkeys::apply(&handle, &settings);
             tray::build(&handle, &settings)?;
+            idle_restart::start(&handle);
 
             // The windows are declared in tauri.conf.json with `"create": false` and
             // built here instead, because Tauri creates config windows *before* this
@@ -195,6 +199,8 @@ pub fn run() {
             commands::delete_history_entry,
             commands::clear_history,
             commands::copy_text,
+            commands::set_overlay_compact,
+            commands::overlay_dragged,
             commands::permission_status,
             commands::can_self_install,
             commands::open_accessibility_settings,
@@ -264,6 +270,7 @@ fn build_window(app: &tauri::AppHandle, label: &str) -> tauri::Result<tauri::Web
         .find(|w| w.label == label)
         .cloned()
         .ok_or_else(|| tauri::Error::WindowNotFound)?;
+    idle_restart::note_window_built();
     tauri::WebviewWindowBuilder::from_config(app, &config)?.build()
 }
 

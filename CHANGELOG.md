@@ -11,6 +11,29 @@ Entries before 0.4.0 predate this and are English only.
 
 ## [Unreleased]
 
+### Mới
+
+- **Một màn hình duy nhất, vẽ đúng cách app làm việc.** Mic → dịch vụ chuyển đổi giọng
+  nói → các bộ lọc AI → văn bản. Mỗi khối có bánh răng riêng để chỉnh; lúc bạn nói, đường
+  nối của bộ lọc đang dùng sáng lên và chữ hiện ngay trong ô Văn bản, bấm **Nói thử** ở đó
+  là thử được, không cần màn hình thử riêng.
+- **"Chế độ" đổi tên thành "bộ lọc"**, và "Raw" giờ hiện là **Không lọc** ở mọi chỗ
+  (thẻ, bảng ghi âm, lịch sử). Hai bộ lọc đầu hiện thẻ lớn, còn lại là ô nhỏ (còn dư một
+  thì cũng hiện thẻ lớn); kéo thả để sắp xếp. Cài mới chỉ có sẵn **Không lọc**, **Viết gọn
+  gàng** và **Dịch sang tiếng Anh**.
+- **Bảng ghi âm kéo đi được và thu được thành thanh nhỏ.** Bấm giữ ở đâu cũng kéo được,
+  lần sau hiện lại đúng chỗ đó; nút ở góc thu bảng thành một dòng để vẫn nhìn được màn hình
+  phía sau khi nói.
+- **Cài đặt gọn lại theo thẻ.** Cài đặt chia thẻ Chung / Lịch sử / Cài đặt thêm, phím tắt
+  dời vào bánh răng của Mic, Giới thiệu có nút riêng trên thanh trên cùng. Đọc to có công
+  tắc bật/tắt ở đầu, phần ít dùng nằm trong Cài đặt thêm. Bấm đóng không còn khựng lại.
+- **Trên Linux, app tự nhẹ lại khi không dùng.** Sau 10 phút không mở cửa sổ, không đọc
+  chính tả, không đọc to, app tự khởi động lại trong khay để trả lại bộ nhớ mà phần hiển
+  thị giữ lại (từ hơn 250 MB về khoảng 65 MB). Bạn không thấy gì xảy ra.
+- **Tạo bộ lọc bằng cách nói yêu cầu.** Ví dụ "trình bày dễ nhìn, xuống dòng, viết gọn",
+  AI tự đặt tên và viết hướng dẫn. Không muốn dùng AI của app thì chép câu mẫu sang
+  ChatGPT.
+
 ### Cải thiện
 
 - **Mở máy lên là app chạy ngầm, không bật cửa sổ.** Tocky Voice giờ chỉ hiện biểu

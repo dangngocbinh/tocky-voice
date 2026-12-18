@@ -3,6 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
   AppSettings,
+  GeneratedFilter,
   HistoryEntry,
   HotkeyCheck,
   HotkeyDelivery,
@@ -64,6 +65,9 @@ export const deleteHistoryEntry = (id: string) =>
 export const clearHistory = () => invoke<void>("clear_history");
 
 export const copyText = (text: string) => invoke<void>("copy_text", { text });
+export const setOverlayCompact = (compact: boolean) =>
+  invoke<void>("set_overlay_compact", { compact });
+export const overlayDragged = () => invoke<void>("overlay_dragged");
 export const permissionStatus = () =>
   invoke<{ accessibility: boolean }>("permission_status");
 /** Whether this build may update itself in place — see `code_signature.rs`. */
@@ -131,3 +135,11 @@ export const savePlayerPosition = (x: number, y: number) =>
 export const listTtsVoices = (tts: TtsSettings) => invoke<TtsModel[]>("list_tts_voices", { tts });
 /** Synthesizes and plays a fixed sample sentence in the current voice/speed. */
 export const previewVoice = (tts: TtsSettings) => invoke<void>("preview_voice", { tts });
+
+/** Turns a plain-language request ("lay it out neatly, keep it short") into a filter's
+ *  name and AI instructions, using the AI the filters already use. Nothing is saved. */
+export const generateFilter = (request: string, uiLanguage: string) =>
+  invoke<GeneratedFilter>("generate_filter", { request, uiLanguage });
+/** The same instructions as a prompt to paste into ChatGPT or Claude on the web. */
+export const filterBuilderPrompt = (uiLanguage: string) =>
+  invoke<string>("filter_builder_prompt", { uiLanguage });

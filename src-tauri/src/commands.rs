@@ -24,9 +24,11 @@ pub fn get_settings(state: tauri::State<AppState>) -> AppSettings {
 /// Persists settings and re-applies anything derived from them (hotkeys, autostart)
 /// so a save takes effect immediately without a restart.
 #[tauri::command]
-pub fn save_settings(
+// Async: re-applying shortcuts writes GNOME's keybindings through `gsettings`, and on
+// the window's own thread every toggle in the settings screen stalled the UI.
+pub async fn save_settings(
     app: AppHandle,
-    state: tauri::State<AppState>,
+    state: tauri::State<'_, AppState>,
     settings: AppSettings,
 ) -> Result<(), String> {
     // Move any stored keys before the new preference takes effect, otherwise flipping
@@ -188,6 +190,18 @@ pub fn clear_history(app: AppHandle) -> Result<(), String> {
     history::clear(&app).map_err(to_err)?;
     let _ = app.emit(events::HISTORY_CHANGED, ());
     Ok(())
+}
+
+/// Switches the recording panel between the full view and the slim bar.
+#[tauri::command]
+pub fn set_overlay_compact(app: AppHandle, compact: bool) {
+    crate::overlay::set_compact(&app, compact);
+}
+
+/// The recording panel is being dragged; remember where it ends up.
+#[tauri::command]
+pub fn overlay_dragged() {
+    crate::overlay::note_dragged();
 }
 
 #[tauri::command]
@@ -361,9 +375,12 @@ pub fn resume_hotkeys(app: AppHandle, state: tauri::State<AppState>) {
 /// Wayland desktop never delivers a key the app grabbed for itself, so on GNOME the
 /// shortcuts are installed into the desktop instead, and on any other Wayland
 /// compositor the user has to bind them by hand — with the command lines this returns.
+// Async, as are the two below: on GNOME they shell out to `gsettings` dozens of times,
+// and a synchronous command runs on the thread that also draws the window — the whole
+// settings screen froze for the length of the check.
 #[tauri::command]
-pub fn hotkey_delivery(state: tauri::State<AppState>) -> hotkeys::Delivery {
-    let settings = state.settings.lock().expect("settings lock").clone();
+pub async fn hotkey_delivery(app: AppHandle) -> hotkeys::Delivery {
+    let settings = crate::state::settings_snapshot(&app);
     hotkeys::delivery(&settings)
 }
 
@@ -375,20 +392,20 @@ pub fn hotkey_delivery(state: tauri::State<AppState>) -> hotkeys::Delivery {
 /// `current` is the key the field being edited holds right now, if any: without it,
 /// re-recording a shortcut as the value it already has reports a clash with itself.
 #[tauri::command]
-pub fn hotkey_check(
+pub async fn hotkey_check(
+    app: AppHandle,
     accelerator: String,
     current: Option<String>,
-    state: tauri::State<AppState>,
 ) -> hotkeys::HotkeyCheck {
-    let settings = state.settings.lock().expect("settings lock").clone();
+    let settings = crate::state::settings_snapshot(&app);
     hotkeys::check_for_field(&settings, &accelerator, current.as_deref())
 }
 
 /// Combinations that are free on this machine right now, for the user who cannot think
 /// of one that is not already taken.
 #[tauri::command]
-pub fn hotkey_suggestions(state: tauri::State<AppState>) -> Vec<String> {
-    let settings = state.settings.lock().expect("settings lock").clone();
+pub async fn hotkey_suggestions(app: AppHandle) -> Vec<String> {
+    let settings = crate::state::settings_snapshot(&app);
     hotkeys::suggestions(&settings, None, 5)
 }
 

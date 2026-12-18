@@ -9,7 +9,7 @@ import type { AppSettings, ReadMode } from "../lib/types";
 import { HotkeyRecorder } from "./hotkey-recorder";
 import { ModeList } from "./mode-list";
 import { PromptField } from "./prompt-field";
-import { Switch } from "./providers-editor";
+import { Switch } from "./provider-fields";
 
 interface Props {
   settings: AppSettings;

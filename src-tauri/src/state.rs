@@ -63,6 +63,14 @@ pub struct StatusPayload {
 static LAST: std::sync::Mutex<(Option<StatusPayload>, Option<crate::errors::ErrorPayload>)> =
     std::sync::Mutex::new((None, None));
 
+/// Phase of the latest status sent; `Idle` before any take.
+pub fn last_phase() -> Phase {
+    LAST.lock()
+        .ok()
+        .and_then(|l| l.0.as_ref().map(|s| s.phase))
+        .unwrap_or(Phase::Idle)
+}
+
 /// Re-sends the latest status and error to the window under `label` only.
 pub fn replay_last_to(app: &AppHandle, label: &str) {
     let Ok(last) = LAST.lock().map(|l| l.clone()) else {

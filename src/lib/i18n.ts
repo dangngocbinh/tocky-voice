@@ -24,6 +24,52 @@ export function resolveLanguage(preference: UiLanguage): "en" | "vi" {
 }
 
 const en = {
+  flow: {
+    ready: "Ready",
+    mic: "Microphone",
+    micConfig: "Microphone settings",
+    service: "Speech-to-text service",
+    serviceConfig: "settings",
+    addService: "Set up another service",
+    filters: "AI filters",
+    filtersAi: "AI used by filters",
+    noFilter: "No filter",
+    noFilterHint: "Pasted exactly as recognised",
+    aiRewrite: "AI rewrites it first",
+    mainKey: "main key",
+    addFilter: "Add AI filter",
+    dragHint: "Drag to reorder — the top two show large.",
+    dragHintAll: "Drag to reorder.",
+    output: "Text",
+    outputEmpty: "What you say appears here.",
+    tryIt: "Try it",
+    stop: "Stop",
+    copy: "Copy",
+    history: "History",
+    readAloud: "Read aloud",
+    settings: "Settings",
+    close: "Close",
+    tryFilter: "Try this filter",
+    deleteFilter: "Delete filter",
+    builderTitle: "New filter from a request",
+    builderLede: "Say or type what the AI should do with your words. Tip: click the box and use your dictation key.",
+    builderPlaceholder: "After I finish, lay it out neatly with line breaks, keep it short, drop filler words.",
+    builderGenerate: "Create with AI",
+    builderGenerating: "Writing the filter…",
+    builderCopyPrompt: "Copy a prompt for ChatGPT",
+    builderCopied: "Copied — paste it into ChatGPT, then paste the answer into a new filter.",
+    builderEmpty: "Describe the filter first.",
+    builderSave: "Add filter",
+    tabGeneral: "General",
+    filterClean: "Tidy up",
+    filterEnglish: "To English",
+    about: "About",
+    shortcuts: "Shortcuts",
+    readEnable: "Read selected text aloud",
+    readOffHint: "Select text in any app and press the read key to hear it.",
+    readBasic: "Basics",
+    general: "General settings",
+  },
   nav: {
     dictate: "Dictate",
     modes: "Modes",
@@ -49,6 +95,7 @@ const en = {
   },
 
   common: {
+    advanced: "More settings",
     copy: "Copy",
     copied: "Copied",
     delete: "Delete",
@@ -85,7 +132,7 @@ const en = {
     microphoneHint: "Switch inputs without leaving this screen.",
     mode: "Mode",
     modeHint: "Decides what the AI does with the transcript before it is pasted.",
-    raw: "raw",
+    raw: "verbatim",
   },
 
   modes: {
@@ -113,6 +160,7 @@ const en = {
   },
 
   providers: {
+    advanced: "Advanced: proxy, AI rewrite, key storage",
     title: "Providers",
     lede:
       "Speech recognition runs over a streaming connection; the AI pass is a single request afterwards. Both use your own accounts.",
@@ -361,6 +409,8 @@ const en = {
     // do with the key rather than only naming it. Kept short: this is a 480px HUD
     // glanced at mid-sentence, not the place to teach — that is the Dictate tab.
     stop: "press to stop and paste",
+    compact: "Slim bar",
+    full: "Full panel",
   },
 
   recorder: {
@@ -403,9 +453,10 @@ const en = {
 
     speechTitle: "Connect a speech service",
     speechBody:
-      "Your voice is transcribed by an online service, so you need a free key from one of these. Pick one, get the key, paste it below.",
+      "Your voice is transcribed by an online service, so you need a key from one of these. Pick one, get the key, paste it below.",
     getFreeKey: "Get a free key",
     keyStep1: "Open {provider} and sign up — no card needed for the free credit.",
+    keyStep1Paid: "Open {provider}, sign up and top up — it bills from the first minute.",
     keyStep2: "Copy the key it gives you and paste it here.",
     keySaved: "{provider} key saved.",
     keyChecking: "Checking the key with {provider}…",
@@ -435,7 +486,7 @@ const en = {
     tryButton: "Test it",
 
     rerunTitle: "Setup walkthrough",
-    rerunBody: "Run the four-step setup again — handy if something stopped working.",
+    rerunBody: "Run the setup steps again — handy if something stopped working.",
     rerun: "Run setup again",
 
     readAloudTitle: "By the way — it reads too",
@@ -476,6 +527,8 @@ const en = {
 
   stt: {
     best_vietnamese: "Best for Vietnamese",
+    recommended: "Recommended",
+    others: "Other providers",
     free_credit: "Free {amount}",
     paid: "Paid — ${price}/hour",
     soniox:
@@ -503,9 +556,55 @@ type Translated<T> = T extends string
 type Dictionary = { -readonly [S in keyof typeof en]: Translated<(typeof en)[S]> };
 
 const vi: Dictionary = {
+  flow: {
+    ready: "Sẵn sàng",
+    mic: "Mic",
+    micConfig: "Cấu hình mic",
+    service: "Dịch vụ chuyển đổi",
+    serviceConfig: "cấu hình",
+    addService: "Cấu hình dịch vụ khác",
+    filters: "Bộ lọc AI",
+    filtersAi: "AI dùng cho bộ lọc",
+    noFilter: "Không lọc",
+    noFilterHint: "Dán nguyên lời đã nhận dạng",
+    aiRewrite: "AI viết lại trước khi dán",
+    mainKey: "phím chính",
+    addFilter: "Thêm bộ lọc AI",
+    dragHint: "Kéo thả để sắp xếp — hai bộ lọc đầu hiện lớn.",
+    dragHintAll: "Kéo thả để sắp xếp.",
+    output: "Văn bản",
+    outputEmpty: "Chữ bạn nói sẽ hiện ở đây.",
+    tryIt: "Nói thử",
+    stop: "Dừng",
+    copy: "Chép",
+    history: "Lịch sử",
+    readAloud: "Đọc to",
+    settings: "Cài đặt",
+    close: "Đóng",
+    tryFilter: "Nói thử với bộ lọc này",
+    deleteFilter: "Xoá bộ lọc",
+    builderTitle: "Thêm bộ lọc từ yêu cầu",
+    builderLede: "Nói hoặc gõ điều bạn muốn AI làm với lời nói. Mẹo: bấm vào ô rồi dùng phím đọc chính tả.",
+    builderPlaceholder: "Sau khi nói xong thì trình bày dễ nhìn, xuống dòng, viết gọn, bỏ những chỗ thừa.",
+    builderGenerate: "Tạo bằng AI",
+    builderGenerating: "Đang viết bộ lọc…",
+    builderCopyPrompt: "Chép câu mẫu cho ChatGPT",
+    builderCopied: "Đã chép — dán vào ChatGPT, rồi dán câu trả lời vào một bộ lọc mới.",
+    builderEmpty: "Hãy mô tả bộ lọc trước.",
+    builderSave: "Thêm bộ lọc",
+    tabGeneral: "Chung",
+    filterClean: "Viết gọn gàng",
+    filterEnglish: "Dịch sang tiếng Anh",
+    about: "Giới thiệu",
+    shortcuts: "Phím tắt",
+    readEnable: "Đọc to đoạn chữ đang chọn",
+    readOffHint: "Bôi đen chữ ở bất kỳ app nào rồi bấm phím đọc để nghe.",
+    readBasic: "Cơ bản",
+    general: "Cài đặt chung",
+  },
   nav: {
-    dictate: "Đọc",
-    modes: "Chế độ",
+    dictate: "Nói",
+    modes: "Bộ lọc",
     providers: "Nhà cung cấp",
     hotkeys: "Cài đặt",
     history: "Lịch sử",
@@ -526,6 +625,7 @@ const vi: Dictionary = {
   },
 
   common: {
+    advanced: "Cài đặt thêm",
     copy: "Chép",
     copied: "Đã chép",
     delete: "Xoá",
@@ -542,13 +642,13 @@ const vi: Dictionary = {
   },
 
   dictate: {
-    title: "Đọc",
+    title: "Nói thành chữ",
     lede:
-      "Bấm phím nói ở bất kỳ ứng dụng nào rồi nói; bấm lần nữa là lời nói được chuyển thành chữ, có thể được AI viết lại theo chế độ đang chọn, rồi dán vào đúng chỗ con trỏ.",
+      "Bấm phím nói ở bất kỳ ứng dụng nào rồi nói; bấm lần nữa là lời nói được chuyển thành chữ, có thể được AI viết lại theo bộ lọc đang chọn, rồi dán vào đúng chỗ con trỏ.",
     accessibilityTitle: "Cần quyền Accessibility.",
     accessibilityBody:
       "Thiếu quyền này macOS sẽ chặn thao tác dán, nên chữ chỉ vào clipboard chứ không vào được ứng dụng bạn đang gõ.",
-    start: "Bắt đầu đọc",
+    start: "Bắt đầu nói",
     stop: "Dừng & dán",
     working: "Đang xử lý…",
     copyText: "Chép đoạn này",
@@ -558,21 +658,21 @@ const vi: Dictionary = {
     inputSection: "Đầu vào",
     microphone: "Micro",
     microphoneHint: "Đổi micro ngay tại đây, không cần vào Cài đặt.",
-    mode: "Chế độ",
+    mode: "Bộ lọc",
     modeHint: "Quyết định AI làm gì với văn bản trước khi dán.",
-    raw: "thô",
+    raw: "nguyên văn",
   },
 
   modes: {
-    title: "Chế độ",
+    title: "Bộ lọc",
     lede:
-      "Mỗi chế độ là một bộ hướng dẫn cho AI. Gán phím tắt cho chế độ nào thì một lần bấm vừa chuyển chế độ vừa bắt đầu thu.",
-    add: "+ Thêm chế độ",
+      "Mỗi bộ lọc là một bộ hướng dẫn cho AI. Gán phím tắt cho bộ lọc nào thì một lần bấm vừa chuyển bộ lọc vừa bắt đầu thu.",
+    add: "+ Thêm bộ lọc",
     active: "đang dùng",
     bound: "có phím",
     name: "Tên",
     hotkey: "Phím tắt",
-    hotkeyHint: "Chuyển sang chế độ này và bắt đầu thu.",
+    hotkeyHint: "Chuyển sang bộ lọc này và bắt đầu thu.",
     notSet: "Chưa đặt",
     aiCleanup: "Cho AI tinh chỉnh",
     aiCleanupHint: "Tắt là nhanh nhất — văn bản thô được dán ngay.",
@@ -581,13 +681,14 @@ const vi: Dictionary = {
     outputCopy: "Chỉ chép vào clipboard",
     prompt: "Hướng dẫn cho AI",
     promptHint: "Gửi làm system prompt, kèm văn bản thô làm nội dung.",
-    deleteMode: "Xoá chế độ",
-    lastMode: "Không xoá được chế độ cuối cùng.",
-    newModeName: "Chế độ mới",
+    deleteMode: "Xoá bộ lọc",
+    lastMode: "Không xoá được bộ lọc cuối cùng.",
+    newModeName: "Bộ lọc mới",
     newModePrompt: "Sửa chính tả và dấu câu. Chỉ trả về văn bản đã sửa.",
   },
 
   providers: {
+    advanced: "Nâng cao: proxy, AI viết lại, nơi lưu key",
     title: "Nhà cung cấp",
     lede:
       "Nhận dạng giọng nói chạy qua kết nối streaming; phần AI tinh chỉnh là một lượt gọi sau đó. Cả hai đều dùng tài khoản của bạn.",
@@ -656,7 +757,7 @@ const vi: Dictionary = {
     toggleHint: "Bấm lần đầu để thu, bấm lần nữa để dán.",
     cancel: "Huỷ",
     cancelHint: "Bỏ luôn lần thu đang chạy.",
-    nextMode: "Chế độ kế tiếp",
+    nextMode: "Bộ lọc kế tiếp",
     deliveryGnome:
       "Trên Wayland, GNOME không cho app tự bắt phím tắt — nên các phím tắt này được ghi thẳng vào cài đặt bàn phím của GNOME. Vẫn dùng được từ mọi nơi.",
     deliveryManual:
@@ -773,7 +874,7 @@ const vi: Dictionary = {
     sttHint: "Bắt buộc. Đây là thứ biến giọng nói thành chữ.",
     llmSection: "AI tinh chỉnh — tuỳ chọn",
     llmHint:
-      "Chỉ cần khi dùng chế độ có viết lại văn bản. Chế độ Raw chạy được mà không cần cái nào ở đây.",
+      "Chỉ cần khi dùng bộ lọc AI. Bộ lọc “Không lọc” chạy được mà không cần cái nào ở đây.",
     signUp: "Đăng ký ↗",
     getKey: "Lấy key ↗",
     supportSection: "Ủng hộ dự án",
@@ -829,6 +930,8 @@ const vi: Dictionary = {
   overlay: {
     speak: "Nói đi…",
     stop: "bấm để dừng và dán",
+    compact: "Thu thành thanh nhỏ",
+    full: "Mở to",
   },
 
   recorder: {
@@ -871,9 +974,10 @@ const vi: Dictionary = {
 
     speechTitle: "Kết nối dịch vụ nhận dạng giọng nói",
     speechBody:
-      "Giọng của bạn được chuyển thành chữ bởi một dịch vụ online, nên bạn cần một key miễn phí. Chọn một nhà cung cấp, lấy key, dán vào ô bên dưới.",
+      "Giọng của bạn được chuyển thành chữ bởi một dịch vụ online, nên bạn cần một key. Chọn một nhà cung cấp, lấy key, dán vào ô bên dưới.",
     getFreeKey: "Lấy key miễn phí",
     keyStep1: "Mở {provider} và đăng ký — không cần thẻ để nhận credit miễn phí.",
+    keyStep1Paid: "Mở {provider}, đăng ký và nạp tiền — tính phí từ phút đầu.",
     keyStep2: "Copy key họ cấp rồi dán vào đây.",
     keySaved: "Đã lưu key {provider}.",
     keyChecking: "Đang kiểm tra key với {provider}…",
@@ -903,7 +1007,7 @@ const vi: Dictionary = {
     tryButton: "Bấm để kiểm tra",
 
     rerunTitle: "Hướng dẫn cài đặt",
-    rerunBody: "Chạy lại 4 bước cài đặt — hữu ích khi có gì đó ngừng hoạt động.",
+    rerunBody: "Chạy lại các bước cài đặt — hữu ích khi có gì đó ngừng hoạt động.",
     rerun: "Chạy lại hướng dẫn",
 
     readAloudTitle: "Nhân tiện — app còn đọc được",
@@ -939,6 +1043,8 @@ const vi: Dictionary = {
 
   stt: {
     best_vietnamese: "Chuẩn tiếng Việt",
+    recommended: "Khuyên dùng",
+    others: "Nhà cung cấp khác",
     free_credit: "Miễn phí {amount}",
     paid: "Trả phí — ${price}/giờ",
     soniox:

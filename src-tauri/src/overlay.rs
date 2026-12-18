@@ -6,8 +6,9 @@
 //! stays frontmost, so the paste keystroke lands there and not here.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewWindow};
 
 pub const LABEL: &str = "overlay";
 
@@ -27,6 +28,31 @@ const SHADOW_GUTTER_BOTTOM_LOGICAL: f64 = 36.0;
 /// the same event stream this window listens to. Showing the overlay on top of it
 /// would just be the same take on screen twice.
 static SUPPRESSED: AtomicBool = AtomicBool::new(false);
+
+/// Full panel (level meter, transcript, buttons) — matches tauri.conf.json.
+const FULL_SIZE: (f64, f64) = (518.0, 250.0);
+/// The slim bar: one line with the dot, a small meter, the latest words and Stop. Small
+/// enough to leave the screen readable while dictating about what is on it.
+const COMPACT_SIZE: (f64, f64) = (440.0, 100.0);
+
+/// Whether the slim bar is wanted. The page remembers the choice (localStorage) and
+/// re-sends it on load; kept here too so a rebuilt window opens at the right size
+/// before its page has loaded.
+static COMPACT: AtomicBool = AtomicBool::new(false);
+
+/// Where the user last left the panel after dragging it. Reused on every later show so
+/// it stays out of the way they moved it out of; `None` means the default spot. Ignored
+/// by Wayland compositors, which place windows themselves.
+static LAST_POSITION: Mutex<Option<PhysicalPosition<i32>>> = Mutex::new(None);
+
+/// Set once the user has grabbed the panel. Until then its spot is not remembered, so
+/// it keeps following whichever monitor the take starts on.
+static DRAGGED: AtomicBool = AtomicBool::new(false);
+
+/// The page reports a drag starting, so the spot it ends at is kept.
+pub fn note_dragged() {
+    DRAGGED.store(true, Ordering::Relaxed);
+}
 
 pub fn set_suppressed(suppressed: bool) {
     SUPPRESSED.store(suppressed, Ordering::Relaxed);
@@ -85,7 +111,19 @@ pub fn show(app: &AppHandle) -> u64 {
             schedule_destroy(&app);
             return;
         }
-        position_bottom_center(window);
+        // Never focusable: the panel can now be clicked and dragged, and on Linux focus
+        // is not handed back before the paste keystroke, so a panel that took focus
+        // would receive the user's own text.
+        #[cfg(target_os = "linux")]
+        let _ = window.set_focusable(false);
+        apply_size(window, COMPACT.load(Ordering::Relaxed));
+        let saved = *LAST_POSITION.lock().unwrap_or_else(|e| e.into_inner());
+        match saved {
+            Some(pos) => {
+                let _ = window.set_position(pos);
+            }
+            None => position_bottom_center(window),
+        }
         if let Err(e) = window.show() {
             log::warn!("could not show the overlay: {e}");
         }
@@ -112,6 +150,7 @@ fn replay_state(app: AppHandle, generation: u64) {
 
 pub fn hide(app: &AppHandle) {
     if let Some(window) = window(app) {
+        remember_position(&window);
         if let Err(e) = window.hide() {
             log::warn!("could not hide the overlay: {e}");
         }
@@ -157,5 +196,47 @@ fn position_bottom_center(window: &WebviewWindow) {
 
     if let Err(e) = window.set_position(PhysicalPosition::new(x, y)) {
         log::debug!("could not position the overlay: {e}");
+    }
+}
+
+fn size_of(compact: bool) -> LogicalSize<f64> {
+    let (w, h) = if compact { COMPACT_SIZE } else { FULL_SIZE };
+    LogicalSize::new(w, h)
+}
+
+fn apply_size(window: &WebviewWindow, compact: bool) {
+    if let Err(e) = window.set_size(size_of(compact)) {
+        log::debug!("could not size the overlay: {e}");
+    }
+}
+
+/// Keeps the spot the user dragged the panel to, so the next take opens there.
+fn remember_position(window: &WebviewWindow) {
+    if !DRAGGED.load(Ordering::Relaxed) || !window.is_visible().unwrap_or(false) {
+        return;
+    }
+    if let Ok(pos) = window.outer_position() {
+        *LAST_POSITION.lock().unwrap_or_else(|e| e.into_inner()) = Some(pos);
+    }
+}
+
+/// Switches between the full panel and the slim bar, keeping the panel's bottom-centre
+/// where it is so it shrinks towards the spot the user put it rather than jumping.
+pub fn set_compact(app: &AppHandle, compact: bool) {
+    COMPACT.store(compact, Ordering::Relaxed);
+    let Some(window) = window(app) else {
+        return;
+    };
+    let (Ok(pos), Ok(old)) = (window.outer_position(), window.outer_size()) else {
+        apply_size(&window, compact);
+        return;
+    };
+    let scale = window.scale_factor().unwrap_or(1.0);
+    let new = size_of(compact).to_physical::<i32>(scale);
+    apply_size(&window, compact);
+    let x = pos.x + (old.width as i32 - new.width) / 2;
+    let y = pos.y + old.height as i32 - new.height;
+    if let Err(e) = window.set_position(PhysicalPosition::new(x, y)) {
+        log::debug!("could not move the resized overlay: {e}");
     }
 }
