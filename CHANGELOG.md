@@ -11,61 +11,42 @@ Entries before 0.4.0 predate this and are English only.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+
 ### Mới
 
-- **Một màn hình duy nhất, vẽ đúng cách app làm việc.** Mic → dịch vụ chuyển đổi giọng
-  nói → các bộ lọc AI → văn bản. Mỗi khối có bánh răng riêng để chỉnh; lúc bạn nói, đường
-  nối của bộ lọc đang dùng sáng lên và chữ hiện ngay trong ô Văn bản, bấm **Nói thử** ở đó
-  là thử được, không cần màn hình thử riêng.
-- **"Chế độ" đổi tên thành "bộ lọc"**, và "Raw" giờ hiện là **Không lọc** ở mọi chỗ
-  (thẻ, bảng ghi âm, lịch sử). Hai bộ lọc đầu hiện thẻ lớn, còn lại là ô nhỏ (còn dư một
-  thì cũng hiện thẻ lớn); kéo thả để sắp xếp. Cài mới chỉ có sẵn **Không lọc**, **Viết gọn
-  gàng** và **Dịch sang tiếng Anh**.
-- **Bảng ghi âm kéo đi được và thu được thành thanh nhỏ.** Bấm giữ ở đâu cũng kéo được,
-  lần sau hiện lại đúng chỗ đó; nút ở góc thu bảng thành một dòng để vẫn nhìn được màn hình
-  phía sau khi nói.
-- **Cài đặt gọn lại theo thẻ.** Cài đặt chia thẻ Chung / Lịch sử / Cài đặt thêm, phím tắt
-  dời vào bánh răng của Mic, Giới thiệu có nút riêng trên thanh trên cùng. Đọc to có công
-  tắc bật/tắt ở đầu, phần ít dùng nằm trong Cài đặt thêm. Bấm đóng không còn khựng lại.
-- **Trên Linux, app tự nhẹ lại khi không dùng.** Sau 10 phút không mở cửa sổ, không đọc
-  chính tả, không đọc to, app tự khởi động lại trong khay để trả lại bộ nhớ mà phần hiển
-  thị giữ lại (từ hơn 250 MB về khoảng 65 MB). Bạn không thấy gì xảy ra.
-- **Tạo bộ lọc bằng cách nói yêu cầu.** Ví dụ "trình bày dễ nhìn, xuống dòng, viết gọn",
-  AI tự đặt tên và viết hướng dẫn. Không muốn dùng AI của app thì chép câu mẫu sang
-  ChatGPT.
+- **Một màn hình duy nhất, nhìn là hiểu.** Mic → giọng nói → bộ lọc AI → văn bản được
+  vẽ thành một sơ đồ. Lúc bạn nói, chữ hiện ngay trong ô Văn bản, và bấm **Nói thử** ở đó
+  là thử được luôn, không cần mở màn hình riêng.
+- **Bộ lọc thay cho "chế độ".** Tên gọi dễ hiểu hơn, sắp xếp bằng cách kéo thả. Muốn bộ
+  lọc mới thì chỉ cần nói bạn muốn gì, ví dụ "viết gọn, xuống dòng cho dễ nhìn", AI tự
+  tạo giúp.
+- **Bảng ghi âm kéo đi đâu cũng được.** Lần sau nó hiện lại đúng chỗ bạn để, và có thể thu
+  thành một thanh nhỏ để không che màn hình khi bạn đang nói.
+- **Cài đặt gọn gàng hơn.** Chia thành các thẻ rõ ràng, phần ít dùng được cất riêng.
 
 ### Cải thiện
 
-- **Mở máy lên là app chạy ngầm, không bật cửa sổ.** Tocky Voice giờ chỉ hiện biểu
-  tượng nhỏ ở khay hệ thống (thanh menu trên macOS). Cửa sổ cài đặt chỉ mở khi bạn bấm
-  **Cài đặt…** trong menu đó, hoặc lần đầu dùng khi chưa cài đặt xong.
-- **Nhẹ hơn khi chạy ngầm.** Cửa sổ cài đặt và thanh đọc to chỉ được tạo khi cần, và
-  đóng cửa sổ cài đặt là giải phóng bộ nhớ của nó luôn. Bảng ghi âm chỉ nạp phần mã của
-  chính nó.
-- **Chạy ngầm chỉ còn vài chục MB.** Bảng ghi âm không còn nằm sẵn trong bộ nhớ nữa:
-  nó được tạo khi bạn bấm nói và tự giải phóng sau 1 phút không dùng (thanh đọc to
-  cũng vậy). Nói liên tục thì không có gì thay đổi; sau một quãng nghỉ, lần nói đầu
-  bảng hiện chậm hơn một nhịp nhưng thu âm và nhận giọng vẫn bắt đầu ngay.
-- **Bấm nói là vào việc nhanh hơn, nhất là trên máy chậm.** App nạp sẵn chứng chỉ bảo
-  mật của máy lúc khởi động thay vì nạp lại mỗi lần bấm nói, và nhớ key trong lúc chạy
-  thay vì đọc lại mỗi lần.
-- **Ít lỗi "không kết nối được" hơn.** Nếu lần kết nối đầu tới nhà cung cấp giọng nói
-  bị hụt, app tự thử lại tối đa 2 lần nữa. Bạn cứ nói bình thường trong lúc đó, không
-  mất chữ nào. Key sai hay hết hạn mức thì vẫn báo ngay, không thử lại.
+- **Mở máy lên là app tự chạy ngầm ở khay hệ thống**, không bật cửa sổ làm phiền bạn.
+- **Nhẹ hơn nhiều khi chạy ngầm.** App chỉ còn tốn vài chục MB lúc không dùng (trên Linux
+  từ hơn 250 MB xuống khoảng 65 MB).
+- **Bấm nói là vào việc nhanh hơn, và ít báo lỗi "không kết nối được" hơn.** Nếu lần kết
+  nối đầu bị hụt, app tự thử lại, bạn cứ nói bình thường và không mất chữ nào.
 
 ### English
 
-- The app now starts in the tray with no window; Settings opens from the tray menu, or
-  on first run until setup is finished.
-- Lighter while idle: the settings window and read-aloud player are created on demand,
-  closing Settings frees it, and the overlay loads only its own code.
-- Much lower idle memory: the recording overlay (and read-aloud player) web view is
-  built when needed and destroyed after a minute hidden. The first take after a pause
-  shows the panel slightly later; audio capture and STT start immediately.
-- Faster start of dictation on slow machines: system root certificates are loaded once
-  at startup instead of on every take, and API keys are cached for the session.
-- Fewer "could not connect" errors: a failed connect is retried up to twice, while
-  your speech keeps buffering; a rejected key or quota is still reported at once.
+- **One screen that explains itself.** Mic → speech → AI filters → text, drawn as a
+  single diagram. Your words appear live, and **Try it** lets you test right there.
+- **"Modes" are now "filters".** Reorder them by dragging, or create one just by
+  describing what you want.
+- **A recording panel you can move anywhere**, and shrink into a slim bar so it stays
+  out of your way.
+- **Tidier settings**, split into clear tabs.
+- **Starts quietly in the tray** instead of opening a window.
+- **Much lighter in the background** (a few tens of MB; on Linux about 250 MB down to
+  65 MB).
+- **Faster to start dictating, and fewer "could not connect" errors**: a failed
+  connection is retried automatically while your speech keeps buffering.
 
 ## [0.5.6] - 2026-11-17
 
