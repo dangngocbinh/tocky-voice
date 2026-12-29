@@ -145,7 +145,11 @@ export function OverlayPanel() {
             )}
           </>
         ) : (
-          !error && <span className="overlay__hint">{t.overlay.speak}</span>
+          !error && (
+            <span className="overlay__hint">
+              {phase === "starting" ? t.phase.starting : t.overlay.speak}
+            </span>
+          )
         )}
       </div>
 

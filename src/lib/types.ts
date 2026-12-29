@@ -189,7 +189,7 @@ export interface HistoryEntry {
   audio_path: string | null;
 }
 
-export type Phase = "idle" | "recording" | "transcribing" | "refining" | "pasting";
+export type Phase = "idle" | "starting" | "recording" | "transcribing" | "refining" | "pasting";
 
 export interface StatusPayload {
   phase: Phase;

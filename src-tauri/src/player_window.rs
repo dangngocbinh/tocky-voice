@@ -7,7 +7,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
-use tauri::{AppHandle, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 
 pub const LABEL: &str = "player";
 
@@ -59,9 +59,15 @@ fn show_window(window: &WebviewWindow, saved: Option<(f64, f64)>) {
         .or_else(|| default_position(window));
 
     if let Some((x, y)) = position {
-        if let Err(e) = window.set_position(PhysicalPosition::new(x, y)) {
-            log::debug!("could not position the read-aloud player: {e}");
-        }
+        // Converted with the scale of the monitor it lands on, not the window's own: a
+        // window just built on another monitor would be sent to the wrong place.
+        let scale = window
+            .available_monitors()
+            .ok()
+            .and_then(|all| all.iter().find(|m| point_in_monitor(m, x, y)).map(|m| m.scale_factor()))
+            .or_else(|| window.scale_factor().ok())
+            .unwrap_or(1.0);
+        crate::screen_spot::move_to(window, crate::screen_spot::from_physical(x, y, scale));
     }
 
     // Re-asserted on every show, not just trusted from tauri.conf.json. The config

@@ -8,7 +8,9 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
-use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, Manager, WebviewWindow};
+
+use crate::screen_spot::{self, Rect, Spot};
 
 pub const LABEL: &str = "overlay";
 
@@ -42,8 +44,9 @@ static COMPACT: AtomicBool = AtomicBool::new(false);
 
 /// Where the user last left the panel after dragging it. Reused on every later show so
 /// it stays out of the way they moved it out of; `None` means the default spot. Ignored
-/// by Wayland compositors, which place windows themselves.
-static LAST_POSITION: Mutex<Option<PhysicalPosition<i32>>> = Mutex::new(None);
+/// by Wayland compositors, which place windows themselves. See [`screen_spot`] for why
+/// this is not kept in physical pixels.
+static LAST_POSITION: Mutex<Option<Spot>> = Mutex::new(None);
 
 /// Set once the user has grabbed the panel. Until then its spot is not remembered, so
 /// it keeps following whichever monitor the take starts on.
@@ -70,7 +73,11 @@ static GENERATION: AtomicU64 = AtomicU64::new(0);
 /// in the background is the single biggest part of the app's memory (a whole WebKit /
 /// WebView2 process), so it is only kept for as long as another take is likely to
 /// follow. Dictating again within this window reuses it; later, it is rebuilt.
-const IDLE_DESTROY_AFTER: Duration = Duration::from_secs(60);
+///
+/// Was one minute, which meant nearly every take rebuilt it: on a busy Mac the page
+/// then took up to eight seconds to appear, while competing with the microphone for the
+/// same CPU. Half an hour covers a working session and still frees the memory after it.
+const IDLE_DESTROY_AFTER: Duration = Duration::from_secs(30 * 60);
 
 /// A fresh page cannot see events emitted before it finished loading, so the state of
 /// the take in progress is replayed to it at these delays after it was built.
@@ -117,12 +124,11 @@ pub fn show(app: &AppHandle) -> u64 {
         #[cfg(target_os = "linux")]
         let _ = window.set_focusable(false);
         apply_size(window, COMPACT.load(Ordering::Relaxed));
-        let saved = *LAST_POSITION.lock().unwrap_or_else(|e| e.into_inner());
-        match saved {
-            Some(pos) => {
-                let _ = window.set_position(pos);
-            }
-            None => position_bottom_center(window),
+        place(window);
+        // Follows the user to whichever Space, or full-screen app, they are typing in.
+        #[cfg(target_os = "macos")]
+        if let Err(e) = window.set_visible_on_all_workspaces(true) {
+            log::debug!("could not make the overlay follow spaces: {e}");
         }
         if let Err(e) = window.show() {
             log::warn!("could not show the overlay: {e}");
@@ -176,27 +182,40 @@ fn schedule_destroy(app: &AppHandle) {
     });
 }
 
-/// Places the overlay near the bottom of whichever monitor currently holds it,
-/// so it stays out of the way of the text field being dictated into.
-fn position_bottom_center(window: &WebviewWindow) {
-    let Ok(Some(monitor)) = window.current_monitor() else {
-        return;
-    };
-    let Ok(size) = window.outer_size() else {
-        return;
-    };
-
-    let scale = monitor.scale_factor();
-    let area = monitor.size();
-    let origin = monitor.position();
-
-    let x = origin.x + ((area.width as i32 - size.width as i32) / 2);
-    let window_margin = PANEL_BOTTOM_GAP_LOGICAL - SHADOW_GUTTER_BOTTOM_LOGICAL;
-    let y = origin.y + area.height as i32 - size.height as i32 - (window_margin * scale) as i32;
-
-    if let Err(e) = window.set_position(PhysicalPosition::new(x, y)) {
-        log::debug!("could not position the overlay: {e}");
+/// Puts the panel where the user left it, or at the default spot when they never moved
+/// it — or when that place is no longer on any connected screen, which would leave the
+/// panel "shown" where nobody can see it.
+fn place(window: &WebviewWindow) {
+    let compact = COMPACT.load(Ordering::Relaxed);
+    let saved = *LAST_POSITION.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(spot) = saved {
+        let screens = screen_spot::screens(window);
+        if screens.iter().any(|(rect, scale)| {
+            rect.contains(centre_of(spot, screen_spot::size_on(size_of(compact), *scale)))
+        }) {
+            screen_spot::move_to(window, spot);
+            return;
+        }
+        log::info!("the panel's last spot {spot:?} is off every screen; using the default");
+        *LAST_POSITION.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        DRAGGED.store(false, Ordering::Relaxed);
     }
+    if let Some((rect, scale)) = screen_spot::screen_of(window) {
+        screen_spot::move_to(window, bottom_center(rect, scale, compact));
+    }
+}
+
+fn centre_of(spot: Spot, size: (f64, f64)) -> Spot {
+    (spot.0 + size.0 / 2.0, spot.1 + size.1 / 2.0)
+}
+
+/// Near the bottom of `screen`, so the panel stays out of the way of the text field
+/// being dictated into.
+fn bottom_center(screen: Rect, scale: f64, compact: bool) -> Spot {
+    let (w, h) = screen_spot::size_on(size_of(compact), scale);
+    let margin = LogicalSize::new(0.0, PANEL_BOTTOM_GAP_LOGICAL - SHADOW_GUTTER_BOTTOM_LOGICAL);
+    let (_, margin) = screen_spot::size_on(margin, scale);
+    (screen.x + (screen.w - w) / 2.0, screen.y + screen.h - h - margin)
 }
 
 fn size_of(compact: bool) -> LogicalSize<f64> {
@@ -215,28 +234,55 @@ fn remember_position(window: &WebviewWindow) {
     if !DRAGGED.load(Ordering::Relaxed) || !window.is_visible().unwrap_or(false) {
         return;
     }
-    if let Ok(pos) = window.outer_position() {
-        *LAST_POSITION.lock().unwrap_or_else(|e| e.into_inner()) = Some(pos);
+    if let Some(spot) = screen_spot::spot_of(window) {
+        *LAST_POSITION.lock().unwrap_or_else(|e| e.into_inner()) = Some(spot);
     }
 }
 
 /// Switches between the full panel and the slim bar, keeping the panel's bottom-centre
 /// where it is so it shrinks towards the spot the user put it rather than jumping.
 pub fn set_compact(app: &AppHandle, compact: bool) {
-    COMPACT.store(compact, Ordering::Relaxed);
+    let was = COMPACT.swap(compact, Ordering::Relaxed);
     let Some(window) = window(app) else {
         return;
     };
-    let (Ok(pos), Ok(old)) = (window.outer_position(), window.outer_size()) else {
-        apply_size(&window, compact);
+    let spot = screen_spot::spot_of(&window);
+    apply_size(&window, compact);
+    // The page re-sends its choice every time it loads; nothing moves unless it changed.
+    let (Some(spot), true) = (spot, was != compact) else {
         return;
     };
     let scale = window.scale_factor().unwrap_or(1.0);
-    let new = size_of(compact).to_physical::<i32>(scale);
-    apply_size(&window, compact);
-    let x = pos.x + (old.width as i32 - new.width) / 2;
-    let y = pos.y + old.height as i32 - new.height;
-    if let Err(e) = window.set_position(PhysicalPosition::new(x, y)) {
-        log::debug!("could not move the resized overlay: {e}");
+    let old = screen_spot::size_on(size_of(was), scale);
+    let new = screen_spot::size_on(size_of(compact), scale);
+    screen_spot::move_to(
+        &window,
+        (spot.0 + (old.0 - new.0) / 2.0, spot.1 + old.1 - new.1),
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_spot_is_on_the_screen_it_was_computed_for() {
+        // A 1x monitor sitting above the laptop's own screen.
+        let screen = Rect { x: -233.0, y: -1080.0, w: 1920.0, h: 1080.0 };
+        for compact in [true, false] {
+            let spot = bottom_center(screen, 1.0, compact);
+            let size = screen_spot::size_on(size_of(compact), 1.0);
+            assert!(screen.contains(centre_of(spot, size)));
+            assert!(spot.1 + size.1 <= screen.y + screen.h);
+        }
+    }
+
+    /// Regression: the panel's saved spot once doubled on every rebuild until it sat a
+    /// million points off the desktop, still "shown".
+    #[test]
+    fn a_runaway_spot_is_on_no_screen() {
+        let laptop = Rect { x: 0.0, y: 0.0, w: 1440.0, h: 900.0 };
+        assert!(laptop.contains(centre_of((326.0, 264.0), COMPACT_SIZE)));
+        assert!(!laptop.contains(centre_of((2608.0, 2112.0), COMPACT_SIZE)));
     }
 }

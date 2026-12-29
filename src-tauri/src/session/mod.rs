@@ -13,9 +13,9 @@ use crate::settings::secrets;
 use crate::errors::{ErrorKind, ErrorPayload};
 use crate::state::{self, emit_error, events, Phase};
 use crate::stt;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{mpsc, oneshot};
 
@@ -80,20 +80,55 @@ const AUDIBLE_PEAK: f32 = 0.01;
 /// app is restarted. Generous enough that a merely slow provider still lands.
 const FINALIZE_TIMEOUT: Duration = Duration::from_secs(20);
 
+/// Where the one take there can be currently stands.
+#[derive(Default)]
+enum Slot {
+    #[default]
+    Empty,
+    /// The key was pressed and the microphone is being opened on a background thread.
+    /// The number identifies the attempt, so one that was cancelled — and possibly
+    /// already replaced by another — can tell that its microphone is no longer wanted.
+    Opening { attempt: u64, mode_id: String },
+    Recording(ActiveTake),
+}
+
+static ATTEMPT: AtomicU64 = AtomicU64::new(0);
+
 #[derive(Default)]
 pub struct Recorder {
-    active: Mutex<Option<ActiveTake>>,
+    active: Mutex<Slot>,
     /// Present while a stopped take is still waiting on the provider. Sending on it
     /// abandons that wait — the escape hatch from a socket that never answers.
     finalizing: Mutex<Option<oneshot::Sender<()>>>,
 }
 
 impl Recorder {
+    /// Whether a take is running, or about to: the microphone may still be opening.
     pub fn is_recording(&self) -> bool {
         self.active
             .lock()
-            .map(|slot| slot.is_some())
+            .map(|slot| !matches!(*slot, Slot::Empty))
             .unwrap_or(false)
+    }
+
+    /// Takes whatever is in the slot, leaving it free for the next take.
+    fn take(&self) -> Slot {
+        self.active
+            .lock()
+            .map(|mut slot| std::mem::take(&mut *slot))
+            .unwrap_or_default()
+    }
+
+    /// Frees the slot if it still belongs to `attempt`; false if it was cancelled.
+    fn release(&self, attempt: u64) -> bool {
+        let Ok(mut slot) = self.active.lock() else {
+            return false;
+        };
+        let ours = matches!(*slot, Slot::Opening { attempt: a, .. } if a == attempt);
+        if ours {
+            *slot = Slot::Empty;
+        }
+        ours
     }
 }
 
@@ -114,6 +149,7 @@ pub fn start(app: &AppHandle, mode_id: Option<String>) {
 /// Begins recording for a given [`Intent`]. Flow C (`crate::read::start_voice_command`)
 /// is the only caller that passes anything but [`Intent::Dictate`].
 pub fn start_with_intent(app: &AppHandle, mode_id: Option<String>, intent: Intent) {
+    let pressed_at = Instant::now();
     let recorder = app.state::<Recorder>();
     if recorder.is_recording() {
         return;
@@ -150,15 +186,78 @@ pub fn start_with_intent(app: &AppHandle, mode_id: Option<String>, intent: Inten
         return;
     };
 
-    let (chunk_tx, mut chunk_rx) = mpsc::unbounded_channel::<capture::CaptureChunk>();
-    let capture = match capture::start(settings.audio.input_device.clone(), chunk_tx) {
-        Ok(handle) => handle,
-        Err(e) => {
-            emit_error(app, ErrorPayload::with_detail(ErrorKind::MicUnavailable, format!("{e:#}")));
-            feedback::play(feedback::Cue::Error, settings.audio.feedback_volume);
-            return;
+    let attempt = ATTEMPT.fetch_add(1, Ordering::Relaxed) + 1;
+    if let Ok(mut slot) = recorder.active.lock() {
+        *slot = Slot::Opening {
+            attempt,
+            mode_id: mode_id.clone(),
+        };
+    }
+
+    // Opening a microphone takes anywhere from a fifth of a second to several seconds
+    // on a loaded machine, and this is the thread that draws the windows. So it is
+    // opened elsewhere, and the panel goes up now, saying so — a key press that is
+    // answered by nothing at all reads as a key press that was lost.
+    //
+    // Before the thread starts, not after: one that fails at once shows its error on
+    // this same panel and times its closing, and a later `show` would cancel that.
+    state::emit_status(app, Phase::Starting, &mode_id);
+    let _ = app.emit(events::PARTIAL, String::new());
+    overlay::show(app);
+
+    let opener = app.clone();
+    let opening_mode = mode_id.clone();
+    let spawned = std::thread::Builder::new()
+        .name("fvt-take-start".into())
+        .spawn(move || {
+            open_take(
+                &opener,
+                Opening {
+                    attempt,
+                    pressed_at,
+                    mode_id: opening_mode,
+                    intent,
+                    target_app,
+                    settings,
+                    api_key,
+                },
+            )
+        });
+    if let Err(e) = spawned {
+        if recorder.release(attempt) {
+            pipeline::fail(
+                app,
+                &mode_id,
+                ErrorPayload::with_detail(ErrorKind::MicUnavailable, format!("{e}")),
+            );
         }
-    };
+    }
+}
+
+/// Everything [`open_take`] needs from the moment the key was pressed.
+struct Opening {
+    attempt: u64,
+    pressed_at: Instant,
+    mode_id: String,
+    intent: Intent,
+    target_app: focus::TargetApp,
+    settings: crate::settings::AppSettings,
+    api_key: String,
+}
+
+/// The slow half of starting a take. Runs on its own thread; ends with the take live
+/// and the start cue played, or with the reason it could not be.
+fn open_take(app: &AppHandle, opening: Opening) {
+    let Opening {
+        attempt,
+        pressed_at,
+        mode_id,
+        intent,
+        target_app,
+        settings,
+        api_key,
+    } = opening;
+    let recorder = app.state::<Recorder>();
 
     let (audio_tx, audio_rx) = mpsc::unbounded_channel::<Vec<u8>>();
     let (event_tx, mut event_rx) = mpsc::unbounded_channel::<stt::SttEvent>();
@@ -194,10 +293,37 @@ pub fn start_with_intent(app: &AppHandle, mode_id: Option<String>, intent: Inten
     };
 
     let protocol = stt::build_protocol(&settings.stt, api_key);
+    // Connecting and opening the microphone wait on different things, so they overlap.
     let stt_task = tauri::async_runtime::spawn(stt::run_stream(protocol, audio_rx, event_tx));
 
-    if let Ok(mut slot) = recorder.active.lock() {
-        *slot = Some(ActiveTake {
+    let (chunk_tx, mut chunk_rx) = mpsc::unbounded_channel::<capture::CaptureChunk>();
+    let capture = match capture::start(settings.audio.input_device.clone(), chunk_tx) {
+        Ok(handle) => handle,
+        Err(e) => {
+            stt_task.abort();
+            // Silent if it was cancelled meanwhile: nobody is waiting for this one.
+            if recorder.release(attempt) {
+                pipeline::fail(
+                    app,
+                    &mode_id,
+                    ErrorPayload::with_detail(ErrorKind::MicUnavailable, format!("{e:#}")),
+                );
+            }
+            return;
+        }
+    };
+
+    {
+        let Ok(mut slot) = recorder.active.lock() else {
+            stt_task.abort();
+            return;
+        };
+        if !matches!(*slot, Slot::Opening { attempt: a, .. } if a == attempt) {
+            // Cancelled while opening. Dropping `capture` closes the device again.
+            stt_task.abort();
+            return;
+        }
+        *slot = Slot::Recording(ActiveTake {
             capture,
             audio_tx: Some(audio_tx),
             cancelled: Arc::new(AtomicBool::new(false)),
@@ -210,7 +336,12 @@ pub fn start_with_intent(app: &AppHandle, mode_id: Option<String>, intent: Inten
             target_app,
             stt_task,
         });
+        // Still under the lock, so a stop or cancel arriving now reports after this.
+        state::emit_status(app, Phase::Recording, &mode_id);
     }
+    // Only now is anything being recorded, so only now does the cue invite speech.
+    feedback::play(feedback::Cue::Start, settings.audio.feedback_volume);
+    log::info!("listening {} ms after the key press", pressed_at.elapsed().as_millis());
 
     // Pump: capture thread → PCM archive + level meter → provider socket.
     //
@@ -248,23 +379,19 @@ pub fn start_with_intent(app: &AppHandle, mode_id: Option<String>, intent: Inten
             }
         });
     }
-
-    let _ = app.emit(events::PARTIAL, String::new());
-    overlay::show(app);
-    feedback::play(feedback::Cue::Start, settings.audio.feedback_volume);
-    state::emit_status(app, Phase::Recording, &mode_id);
 }
 
 /// Ends the take and hands the result to the transcript → refine → paste pipeline.
 pub fn stop(app: &AppHandle) {
-    let Some(mut take) = app
-        .state::<Recorder>()
-        .active
-        .lock()
-        .ok()
-        .and_then(|mut slot| slot.take())
-    else {
-        return;
+    let mut take = match app.state::<Recorder>().take() {
+        Slot::Empty => return,
+        // Stopped before the microphone opened: nothing was heard, so there is nothing
+        // to transcribe.
+        Slot::Opening { mode_id, .. } => {
+            abandon(app, &mode_id);
+            return;
+        }
+        Slot::Recording(take) => take,
     };
 
     take.capture.stop();
@@ -434,14 +561,20 @@ fn salvaged(take: &ActiveTake) -> Option<String> {
 pub fn cancel(app: &AppHandle) {
     let recorder = app.state::<Recorder>();
 
-    let recording = recorder.active.lock().ok().and_then(|mut slot| slot.take());
-    if let Some(mut take) = recording {
-        take.cancelled.store(true, Ordering::Relaxed);
-        take.capture.stop();
-        take.audio_tx.take();
-        take.stt_task.abort();
-        abandon(app, &take.mode_id);
-        return;
+    match recorder.take() {
+        Slot::Recording(mut take) => {
+            take.cancelled.store(true, Ordering::Relaxed);
+            take.capture.stop();
+            take.audio_tx.take();
+            take.stt_task.abort();
+            abandon(app, &take.mode_id);
+            return;
+        }
+        Slot::Opening { mode_id, .. } => {
+            abandon(app, &mode_id);
+            return;
+        }
+        Slot::Empty => {}
     }
 
     // Nothing recording: there may still be a stopped take waiting on the provider.
@@ -492,4 +625,38 @@ pub fn set_active_mode(app: &AppHandle, mode_id: &str) {
     }
     let _ = app.emit(events::SETTINGS_CHANGED, ());
     state::emit_status(app, Phase::Idle, mode_id);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn opening(attempt: u64) -> Recorder {
+        Recorder {
+            active: Mutex::new(Slot::Opening {
+                attempt,
+                mode_id: "m".into(),
+            }),
+            ..Default::default()
+        }
+    }
+
+    /// A second key press while the microphone opens has to count as "stop", not start
+    /// a second take on top of the first.
+    #[test]
+    fn a_take_whose_microphone_is_still_opening_counts_as_recording() {
+        let recorder = opening(1);
+        assert!(recorder.is_recording());
+        assert!(matches!(recorder.take(), Slot::Opening { .. }));
+        assert!(!recorder.is_recording());
+    }
+
+    #[test]
+    fn a_cancelled_attempt_cannot_free_the_take_that_replaced_it() {
+        let recorder = opening(2);
+        assert!(!recorder.release(1));
+        assert!(recorder.is_recording());
+        assert!(recorder.release(2));
+        assert!(!recorder.is_recording());
+    }
 }

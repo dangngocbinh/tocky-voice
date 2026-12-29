@@ -11,6 +11,28 @@ Entries before 0.4.0 predate this and are English only.
 
 ## [Unreleased]
 
+### Sửa lỗi
+
+- **Bảng ghi âm không còn biến mất khi dùng màn hình ngoài.** Trước đây, nếu bạn từng kéo
+  bảng đi chỗ khác rồi dùng thêm màn hình ngoài, mỗi lần hiện lại nó bị đẩy ra xa hơn cho
+  tới khi ra hẳn ngoài màn hình. Nay nó hiện đúng chỗ, và nếu chỗ cũ không còn trên màn hình
+  nào thì tự về vị trí mặc định.
+
+### Cải thiện
+
+- **Bấm phím là bảng ghi âm hiện ngay**, báo "Đang mở mic" trong lúc chờ. Nghe tiếng tít
+  là mic đã sẵn sàng, bạn cứ nói.
+- **Lần nói tiếp theo trong vòng 30 phút, bảng ghi âm hiện nhanh hơn nhiều** vì không phải
+  dựng lại từ đầu.
+
+### English
+
+- **The recording panel no longer disappears when you use an external monitor**, and
+  returns to its default spot if its old one is off screen.
+- **The panel answers the key press right away**, showing "Opening mic" until the beep
+  tells you it is listening.
+- **It stays ready for 30 minutes after a take**, so the next one appears much faster.
+
 ## [0.6.0] - 2026-12-18
 
 ### Mới

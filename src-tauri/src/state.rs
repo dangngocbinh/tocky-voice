@@ -45,6 +45,8 @@ pub mod events {
 #[serde(rename_all = "snake_case")]
 pub enum Phase {
     Idle,
+    /// The key was pressed; the microphone is still opening and hears nothing yet.
+    Starting,
     Recording,
     Transcribing,
     Refining,
@@ -98,7 +100,7 @@ pub fn emit_status(app: &AppHandle, phase: Phase, mode_id: &str) {
     if let Ok(mut last) = LAST.lock() {
         last.0 = Some(payload.clone());
         // A new take starts clean; an error belongs to the take that raised it.
-        if phase == Phase::Recording {
+        if matches!(phase, Phase::Starting | Phase::Recording) {
             last.1 = None;
         }
     }

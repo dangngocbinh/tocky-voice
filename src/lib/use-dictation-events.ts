@@ -59,8 +59,12 @@ export function useDictationEvents(): DictationState {
     const unlisteners: Array<Promise<() => void>> = [
       listen<StatusPayload>(EVENTS.status, ({ payload }) => {
         apply((prev) => {
-          // Cleared exactly once per take, on the transition into `recording`.
-          const startingNewTake =
+          // Cleared exactly once per take: on `starting`, or on `recording` for a page
+          // that loaded too late to see the microphone being opened.
+          const live = (phase: Phase) => phase === "starting" || phase === "recording";
+          const startingNewTake = live(payload.phase) && !live(prev.phase);
+          // The clock counts speech, so it waits for the microphone.
+          const nowRecording =
             payload.phase === "recording" && prev.phase !== "recording";
           return {
             ...prev,
@@ -70,9 +74,9 @@ export function useDictationEvents(): DictationState {
             transcript: startingNewTake ? "" : prev.transcript,
             partial: startingNewTake ? "" : prev.partial,
             error: startingNewTake ? null : prev.error,
-            startedAt: startingNewTake
+            startedAt: nowRecording
               ? Date.now()
-              : payload.phase === "idle"
+              : payload.phase === "idle" || payload.phase === "starting"
                 ? null
                 : prev.startedAt,
           };

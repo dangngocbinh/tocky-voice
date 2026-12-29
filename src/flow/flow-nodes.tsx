@@ -79,7 +79,7 @@ export const ServiceNode = forwardRef<
   );
 });
 
-const BUSY: Phase[] = ["transcribing", "refining", "pasting"];
+const BUSY: Phase[] = ["starting", "transcribing", "refining", "pasting"];
 
 export const OutputNode = forwardRef<
   HTMLDivElement,

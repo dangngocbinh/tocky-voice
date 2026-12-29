@@ -64,7 +64,7 @@ export function StepTryIt({ settings }: Props) {
     prevPhase.current = phase;
     if (phase === "recording" && prev !== "recording") {
       setResult("waiting");
-    } else if (phase === "idle" && prev !== "idle" && prev !== "recording") {
+    } else if (phase === "idle" && prev !== "idle" && prev !== "starting" && prev !== "recording") {
       // A take ran the full pipeline and landed back on idle. `no_paste_target` is
       // the expected shape here — this take started from our own window on purpose
       // — so it reads as a normal landing, not a failure; anything else is real.
