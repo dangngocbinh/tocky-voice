@@ -374,6 +374,18 @@ export const TTS_PROVIDERS: {
 ];
 
 /** A filter drafted by the AI from a spoken or typed request. */
+/** What a take came to, after its filter. Mirrors `state::TakeResult`. */
+export interface TakeResult {
+  mode_id: string;
+  raw: string;
+  /** Same as `raw` when no AI ran, or when it failed. */
+  text: string;
+  ai: boolean;
+  pasted: boolean;
+  /** Asked for by a text box of ours rather than being a dictation. */
+  note: boolean;
+}
+
 export interface GeneratedFilter {
   name: string;
   prompt: string;

@@ -47,6 +47,8 @@ export function SettingsApp() {
   // Distinguishes local edits from settings pushed by the backend (e.g. a mode switched
   // by hotkey), so an inbound update is not echoed straight back.
   const dirty = useRef(false);
+  /** The edit waiting to be saved, so a filter picked meanwhile can be put into it. */
+  const pending = useRef<AppSettings | null>(null);
 
   // This one call gates the entire window — every other tab is behind `settings` being
   // non-null. Swallowing its rejection therefore cost the whole session: the app sat on
@@ -78,7 +80,11 @@ export function SettingsApp() {
     void loadSettings();
     const off = listen(api.EVENTS.settingsChanged, () => {
       if (dirty.current) return;
-      api.getSettings().then(setSettings).catch(() => undefined);
+      api
+        .getSettings()
+        // Edited while this was loading: the answer is already out of date.
+        .then((s) => !dirty.current && setSettings(s))
+        .catch(() => undefined);
     });
     return () => {
       off.then((fn) => fn()).catch(() => undefined);
@@ -87,17 +93,37 @@ export function SettingsApp() {
 
   const update = useCallback((next: AppSettings) => {
     dirty.current = true;
+    pending.current = next;
     setSettings(next);
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
+      const saving = pending.current;
+      if (!saving) return;
       api
-        .saveSettings(next)
+        .saveSettings(saving)
         .then(() => setSaveError(null))
         .catch((e) => setSaveError(String(e)))
         .finally(() => {
+          // A newer edit is waiting for its own save.
+          if (pending.current !== saving) return;
+          pending.current = null;
           dirty.current = false;
         });
     }, SAVE_DEBOUNCE_MS);
+  }, []);
+
+  // Not debounced like the edits: people pick a filter and start talking at once.
+  const selectFilter = useCallback((id: string) => {
+    setSettings((s) => s && { ...s, active_mode_id: id });
+    if (pending.current) pending.current = { ...pending.current, active_mode_id: id };
+    api
+      .setActiveMode(id)
+      .then(() => setSaveError(null))
+      .catch((e) => {
+        setSaveError(String(e));
+        // Never leave a filter lit that the next take would not use.
+        if (!dirty.current) api.getSettings().then(setSettings).catch(() => undefined);
+      });
   }, []);
 
   // Saving is debounced, so waiting for the backend's settings-changed event would
@@ -204,6 +230,7 @@ export function SettingsApp() {
         <FlowScreen
           settings={settings}
           onSettingsChange={update}
+          onSelectFilter={selectFilter}
           onOpen={setSheet}
         />
         {sheet && (
@@ -211,6 +238,7 @@ export function SettingsApp() {
             sheet={sheet}
             settings={settings}
             onSettingsChange={update}
+            onSelectFilter={selectFilter}
             onOpen={setSheet}
             version={version}
             update={updateCheck}

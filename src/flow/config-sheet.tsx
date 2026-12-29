@@ -38,12 +38,13 @@ interface Props {
   sheet: Sheet;
   settings: AppSettings;
   onSettingsChange: (settings: AppSettings) => void;
+  onSelectFilter: (modeId: string) => void;
   onOpen: (sheet: Sheet | null) => void;
   version: string | null;
   update: UseUpdateCheck;
 }
 
-export function ConfigSheet({ sheet, settings, onSettingsChange, onOpen, version, update }: Props) {
+export function ConfigSheet({ sheet, settings, onSettingsChange, onSelectFilter, onOpen, version, update }: Props) {
   const t = useT();
   const nameOf = useFilterName();
   const common = { settings, onSettingsChange };
@@ -73,12 +74,32 @@ export function ConfigSheet({ sheet, settings, onSettingsChange, onOpen, version
     case "filter": {
       const mode = settings.modes.find((m) => m.id === sheet.modeId);
       title = mode ? nameOf(mode) : t.flow.filters;
-      body = <FilterConfig {...common} modeId={sheet.modeId} onDeleted={() => onOpen(null)} />;
+      body = (
+        <FilterConfig
+          key={sheet.modeId}
+          {...common}
+          modeId={sheet.modeId}
+          onDeleted={() => onOpen(null)}
+          onConfigureAi={() => onOpen({ kind: "ai" })}
+          onTry={() => {
+            // The words land in the output block, which this panel covers.
+            onSelectFilter(sheet.modeId);
+            onOpen(null);
+            api.startRecording(sheet.modeId).catch(() => undefined);
+          }}
+        />
+      );
       break;
     }
     case "builder":
       title = t.flow.builderTitle;
-      body = <FilterBuilder {...common} onCreated={(modeId) => onOpen({ kind: "filter", modeId })} />;
+      body = (
+        <FilterBuilder
+          {...common}
+          onCreated={() => onOpen(null)}
+          onConfigureAi={() => onOpen({ kind: "ai" })}
+        />
+      );
       break;
     case "settings":
       title = t.flow.general;

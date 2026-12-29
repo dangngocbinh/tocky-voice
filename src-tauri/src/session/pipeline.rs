@@ -11,7 +11,7 @@ use crate::overlay;
 use crate::refine::{self, RefineRequest};
 use crate::settings::{secrets, defaults, OutputAction};
 use crate::errors::{ErrorKind, ErrorPayload};
-use crate::state::{self, emit_error, events, Phase};
+use crate::state::{self, emit_error, events, Phase, TakeResult};
 use crate::{audio, inject};
 use chrono::Utc;
 use tauri::{AppHandle, Emitter};
@@ -79,6 +79,10 @@ pub async fn finish(
         finish_read_instruction(app, mode_id, transcript, target_app, selection, notice).await;
         return;
     }
+    if let super::Intent::Note = intent {
+        finish_note(app, mode_id, transcript, heard_audio, notice);
+        return;
+    }
 
     let settings = state::settings_snapshot(app);
     let mode = match settings.mode(mode_id) {
@@ -102,11 +106,15 @@ pub async fn finish(
         return;
     }
 
-    let final_text = if mode.ai_cleanup {
+    let (final_text, ai_failure) = if mode.ai_cleanup {
         state::emit_status(app, Phase::Refining, mode_id);
-        refine_or_fall_back(app, &settings, &mode, &transcript).await
+        match run_filter(&settings, &mode, &transcript).await {
+            Ok(text) => (text, None),
+            // A filter that fails should degrade the output, never discard it.
+            Err(failure) => (transcript.clone(), Some(failure)),
+        }
     } else {
-        transcript.clone()
+        (transcript.clone(), None)
     };
 
     // Hide the overlay before pasting: it must not be frontmost when the keystroke
@@ -132,6 +140,18 @@ pub async fn finish(
     } else {
         inject::copy(app, &final_text)
     };
+
+    let _ = app.emit(
+        events::RESULT,
+        TakeResult {
+            mode_id: mode_id.to_string(),
+            raw: transcript.clone(),
+            text: final_text.clone(),
+            ai: mode.ai_cleanup && ai_failure.is_none(),
+            pasted: delivered.is_ok() && wants_paste && can_paste && has_target,
+            note: false,
+        },
+    );
 
     // A broken stream outranks the delivery result: the text landed, but it is the
     // "there may be more you said" warning the user needs to see — on a panel that
@@ -159,8 +179,18 @@ pub async fn finish(
             show_error(app, ErrorPayload::new(ErrorKind::NeedsAccessibility));
             feedback::play(feedback::Cue::Error, settings.audio.feedback_volume);
         }
-        Ok(()) if wants_paste && !has_target => {
-            show_error(app, ErrorPayload::new(ErrorKind::NoPasteTarget));
+        // Our own window is in front and shows the result itself, so this is a take that
+        // worked: no warning over the top of it, no error cue.
+        Ok(()) if wants_paste && !has_target && ai_failure.is_none() => {
+            feedback::play(feedback::Cue::Done, settings.audio.feedback_volume);
+        }
+        // The words arrived, but not the way they were asked for. Said on the panel, and
+        // after the paste: reported any earlier it went up on a panel about to be hidden,
+        // and a filter with a dead key looked like one that was simply ignored.
+        Ok(()) if ai_failure.is_some() => {
+            if let Some(failure) = ai_failure {
+                show_error(app, failure);
+            }
             feedback::play(feedback::Cue::Error, settings.audio.feedback_volume);
         }
         Ok(()) => feedback::play(feedback::Cue::Done, settings.audio.feedback_volume),
@@ -244,47 +274,52 @@ async fn finish_read_instruction(
     }
 }
 
-/// Runs the AI pass, falling back to the raw transcript on any failure. A cleanup
-/// error should degrade the output, never discard it.
-async fn refine_or_fall_back(
+/// Hands a note's words back to the text box that asked for them.
+fn finish_note(
     app: &AppHandle,
+    mode_id: &str,
+    transcript: String,
+    heard_audio: bool,
+    notice: Option<ErrorPayload>,
+) {
+    if transcript.trim().is_empty() && !heard_audio {
+        fail(app, mode_id, ErrorPayload::new(ErrorKind::NoAudioCaptured));
+        return;
+    }
+    let _ = app.emit(
+        events::RESULT,
+        TakeResult {
+            mode_id: mode_id.to_string(),
+            raw: transcript.clone(),
+            text: transcript,
+            ai: false,
+            pasted: false,
+            note: true,
+        },
+    );
+    state::emit_status(app, Phase::Idle, mode_id);
+    if let Some(notice) = notice {
+        show_error(app, notice);
+    }
+}
+
+/// Runs the take through its filter, or says why it could not be.
+async fn run_filter(
     settings: &crate::settings::AppSettings,
     mode: &crate::settings::Mode,
     transcript: &str,
-) -> String {
+) -> Result<String, ErrorPayload> {
     let llm = settings.llm_for(mode);
-    let api_key = defaults::preset(&llm.preset)
-        .filter(|p| p.needs_key)
-        .and_then(|p| secrets::get_key(p.secret_key));
-
-    if defaults::preset(&llm.preset).map(|p| p.needs_key).unwrap_or(true) && api_key.is_none() {
-        emit_error(
-            app,
-            ErrorPayload::with_detail(ErrorKind::NoLlmKey, llm.preset.clone()),
-        );
-        return transcript.to_string();
-    }
-
-    let request = RefineRequest {
-        system_prompt: mode.prompt.clone(),
-        transcript: transcript.to_string(),
-        llm,
-        api_key,
-    };
-
-    match refine::refine(request).await {
-        Ok(text) if !text.trim().is_empty() => text,
-        Ok(_) => {
-            log::warn!("AI cleanup returned nothing; using the raw transcript");
-            transcript.to_string()
+    let preset = llm.preset.clone();
+    match refine::apply_prompt(llm, &mode.prompt, transcript).await {
+        Ok(text) => Ok(text),
+        Err(refine::ApplyError::NoKey) => {
+            Err(ErrorPayload::with_detail(ErrorKind::NoLlmKey, preset))
         }
-        Err(e) => {
-            emit_error(
-                app,
-                ErrorPayload::with_detail(ErrorKind::CleanupFailed, format!("{e:#}")),
-            );
-            transcript.to_string()
-        }
+        Err(refine::ApplyError::Failed(e)) => Err(ErrorPayload::with_detail(
+            ErrorKind::CleanupFailed,
+            format!("{e:#}"),
+        )),
     }
 }
 

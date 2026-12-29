@@ -162,6 +162,41 @@ mod transport_tests {
     }
 }
 
+/// Why a filter could not be applied. The missing key is its own case because the user
+/// can fix it, and the UI says where.
+#[derive(Debug)]
+pub enum ApplyError {
+    NoKey,
+    Failed(anyhow::Error),
+}
+
+/// Runs `text` through a filter's instructions with the AI in `llm`, using its saved key.
+pub async fn apply_prompt(
+    llm: LlmSettings,
+    prompt: &str,
+    text: &str,
+) -> std::result::Result<String, ApplyError> {
+    let preset = defaults::preset(&llm.preset)
+        .ok_or_else(|| ApplyError::Failed(anyhow!("unknown LLM preset: {}", llm.preset)))?;
+    let api_key = if preset.needs_key {
+        Some(crate::settings::secrets::get_key(preset.secret_key).ok_or(ApplyError::NoKey)?)
+    } else {
+        None
+    };
+    let answer = refine(RefineRequest {
+        system_prompt: prompt.to_string(),
+        transcript: text.to_string(),
+        llm,
+        api_key,
+    })
+    .await
+    .map_err(ApplyError::Failed)?;
+    if answer.trim().is_empty() {
+        return Err(ApplyError::Failed(anyhow!("the AI returned an empty answer")));
+    }
+    Ok(answer)
+}
+
 pub async fn refine(req: RefineRequest) -> Result<String> {
     if req.transcript.trim().is_empty() {
         return Ok(String::new());

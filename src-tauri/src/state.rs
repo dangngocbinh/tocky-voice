@@ -30,6 +30,8 @@ pub mod events {
     pub const STATUS: &str = "fvt://status";
     pub const PARTIAL: &str = "fvt://partial";
     pub const TRANSCRIPT: &str = "fvt://transcript";
+    /// A take's finished text, after its filter — see [`super::TakeResult`].
+    pub const RESULT: &str = "fvt://result";
     pub const LEVEL: &str = "fvt://level";
     pub const HISTORY_CHANGED: &str = "fvt://history-changed";
     pub const SETTINGS_CHANGED: &str = "fvt://settings-changed";
@@ -51,6 +53,24 @@ pub enum Phase {
     Transcribing,
     Refining,
     Pasting,
+}
+
+/// What a take came to. The transcript events only ever carry the words as recognised,
+/// so without this the app's own window kept showing those and a filter that had worked
+/// looked as if it had done nothing.
+#[derive(Debug, Clone, Serialize)]
+pub struct TakeResult {
+    pub mode_id: String,
+    /// The words as recognised.
+    pub raw: String,
+    /// The words after the filter; same as `raw` when no AI ran.
+    pub text: String,
+    /// Whether the AI actually rewrote it (false when it failed and `raw` was used).
+    pub ai: bool,
+    /// Whether the text was typed into the focused app, as opposed to only copied.
+    pub pasted: bool,
+    /// Asked for by a text box of ours (`Intent::Note`), not a dictation.
+    pub note: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

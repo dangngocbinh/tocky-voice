@@ -20,7 +20,8 @@
         "minWidth": 720,
         "minHeight": 560,
         "visible": true,
-        "resizable": true
+        "resizable": true,
+        "acceptFirstMouse": true
       },
       {
         "label": "overlay",
