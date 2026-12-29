@@ -33,6 +33,8 @@ Entries before 0.4.0 predate this and are English only.
   ở cả ô Văn bản lẫn bảng ghi âm.
 - **Đổi bộ lọc ngay trên bảng ghi âm.** Bấm vào tên bộ lọc để chọn cái khác trong lúc đang
   nói. Khi bảng đã thu nhỏ, mỗi lần bấm sẽ chuyển sang bộ lọc kế tiếp.
+- **Thanh nhỏ hiện được nhiều chữ hơn hẳn.** Chữ hiện thành hai dòng trên thanh rộng
+  hơn; nút Dừng và tên bộ lọc thu gọn thành biểu tượng để nhường chỗ.
 - **Phím tắt hiện đúng chỗ.** Thẻ bộ lọc chỉ hiện phím riêng của nó, phím nói chung nằm ở
   ô Mic.
 - **Tạo bộ lọc dễ hơn.** Gõ, nói hoặc chọn mẫu có sẵn, xem AI viết lại một câu ví dụ, ưng
@@ -52,6 +54,8 @@ Entries before 0.4.0 predate this and are English only.
 - **You can see when the AI is still working**, on the main screen and the recording panel.
 - **Change the filter on the recording panel**: click its name while you talk. On the slim
   bar, each click moves to the next one.
+- **The slim bar shows far more of your words**: two lines on a wider bar, with the stop
+  button and filter name folded down to icons.
 - **Shortcuts show where they belong**: a filter shows only its own, the main one is on Mic.
 - **Adding a filter is easier**: type, speak or pick an example, see what it does to a
   sample, then save and use it.

@@ -1569,8 +1569,22 @@ kbd {
   white-space: nowrap;
 }
 
-.overlay--bar .overlay__mode--pick svg {
+.overlay--bar .overlay__mode--pick:not(.is-folded) svg {
   transform: rotate(-90deg);
+}
+
+.overlay--bar .overlay__mode.is-folded {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  color: var(--accent);
+}
+
+.overlay--bar .overlay__mode.is-folded svg {
+  width: 13px;
+  height: 13px;
 }
 
 /* Laid over the words rather than hanging out of the panel: the window ends where the
@@ -1799,35 +1813,39 @@ kbd {
 .overlay--bar {
   flex-direction: row;
   align-items: center;
-  gap: 9px;
-  padding: 0 8px 0 14px;
+  gap: 8px;
+  padding: 0 9px 0 14px;
   border-radius: 99px;
 }
 
 .overlay__barwave {
-  width: 46px;
+  width: 30px;
   flex: none;
 }
 
+/* Two lines, pinned to the newest words: older lines leave whole, off the top. */
 .overlay__line {
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-direction: column;
   justify-content: flex-end;
+  max-height: 36px;
   overflow: hidden;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-size: 12.5px;
+  line-height: 18px;
   color: var(--paper);
-  /* Fade the clipped start instead of a hard cut. */
-  mask-image: linear-gradient(to right, transparent, #000 18px);
 }
 
-/* Must not shrink, or it gets cut at its end instead of overflowing off the start. */
+/* Must not shrink, or it gets cut at its end instead of overflowing off the top. */
 .overlay__line > span {
   flex: none;
 }
 
 .overlay__line--error {
+  /* Not live words: an error is read from its start. */
+  justify-content: flex-start;
   color: var(--live);
 }
 
@@ -1837,9 +1855,17 @@ kbd {
 
 .overlay__barstop {
   flex: none;
-  padding: 4px 11px;
-  font-size: 11.5px;
-  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.overlay__barstop svg {
+  width: 15px;
+  height: 15px;
 }
 
 .overlay__buttons button {

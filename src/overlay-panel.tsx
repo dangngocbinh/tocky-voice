@@ -17,7 +17,7 @@ import { useDictationEvents, useElapsed } from "./lib/use-dictation-events";
 import { useT } from "./lib/i18n";
 import { useLiveSettings } from "./lib/use-live-settings";
 import { formatError } from "./lib/format-error";
-import { CheckIcon, CopyIcon, GrowIcon, ShrinkIcon } from "./components/icons";
+import { CheckIcon, CopyIcon, GrowIcon, ShrinkIcon, StopIcon } from "./components/icons";
 import { AiWorking } from "./components/ai-working";
 import { OverlayFilterSwitch } from "./components/overlay-filter-switch";
 import { Waveform } from "./components/waveform";
@@ -88,6 +88,7 @@ export function OverlayPanel() {
       modeName={modeName}
       canSwitch={recording || phase === "starting"}
       compact={compact}
+      hasWords={Boolean(onScreen)}
     />
   );
 
@@ -107,11 +108,12 @@ export function OverlayPanel() {
       <div className="overlay overlay--bar" onMouseDown={startDrag}>
         <span className={`overlay__dot overlay__dot--${phase}`} />
         <div className="overlay__barwave">
-          <Waveform levels={levels.slice(-12)} active={recording} size="sm" />
+          <Waveform levels={levels.slice(-8)} active={recording} size="sm" />
         </div>
-        <span className={`overlay__line${error ? " overlay__line--error" : ""}`}>
-          {/* Right-aligned in a clipping box, so the newest words stay in view and
-              the start of the sentence is what gets cut off. */}
+        <span
+          className={`overlay__line${error ? " overlay__line--error" : ""}`}
+          title={(error && formatError(error, t)) || undefined}
+        >
           <span className={refining && !error ? "is-refining" : undefined}>
             {error ? formatError(error, t) : refining ? `${t.phase.refining}…` : onScreen || t.phase[phase]}
           </span>
@@ -120,8 +122,13 @@ export function OverlayPanel() {
         {elapsed && <span className="overlay__timer">{elapsed}</span>}
         {sizeButton}
         {recording && (
-          <button className="btn-primary overlay__barstop" onClick={() => api.stopRecording()}>
-            {t.dictate.stop}
+          <button
+            className="btn-primary overlay__barstop"
+            onClick={() => api.stopRecording()}
+            title={t.dictate.stop}
+            aria-label={t.dictate.stop}
+          >
+            <StopIcon />
           </button>
         )}
       </div>
