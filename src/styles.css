@@ -547,6 +547,39 @@ body {
   border-top: 1px solid var(--line);
 }
 
+/* The notes on a panel of their own: the panel scrolls, so the notes do not. */
+.whatsnew .notes {
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+  font-size: 13.5px;
+}
+
+.whatsnew .notes__list {
+  gap: 10px;
+}
+
+.whatsnew .notes__heading {
+  margin-top: 22px;
+  font-size: 11px;
+}
+
+.whatsnew__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.whatsnew__version {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--paper);
+}
+
 /* Short statements of fact — the privacy notes in About. A list rather than a
    paragraph because they are four unrelated things, and nobody reads a wall of text at
    the moment they are deciding whether to trust an app with their voice. */

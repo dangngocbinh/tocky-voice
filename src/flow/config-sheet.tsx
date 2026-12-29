@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import * as api from "../lib/api";
-import { useT } from "../lib/i18n";
+import { resolveLanguage, useT } from "../lib/i18n";
 import type { AppSettings, SttProviderKind } from "../lib/types";
 import { STT_PROVIDERS } from "../lib/types";
 import type { UseUpdateCheck } from "../lib/use-update-check";
@@ -20,6 +20,7 @@ import { HistoryList } from "../components/history-list";
 import { ReadPanel } from "../components/read-panel";
 import { SpeechServiceConfig } from "../components/speech-service-config";
 import { Waveform } from "../components/waveform";
+import { WhatsNewPanel } from "../components/whats-new-panel";
 import { useFilterName } from "./filters-column";
 import { SheetTabs } from "./sheet-tabs";
 
@@ -31,6 +32,7 @@ export type Sheet =
   | { kind: "builder" }
   | { kind: "settings" }
   | { kind: "about" }
+  | { kind: "whatsNew" }
   | { kind: "history" }
   | { kind: "read" };
 
@@ -116,6 +118,16 @@ export function ConfigSheet({ sheet, settings, onSettingsChange, onSelectFilter,
     case "about":
       title = t.flow.about;
       body = <AboutPanel version={version} update={update} />;
+      break;
+    case "whatsNew":
+      title = t.update.notesTitle;
+      body = (
+        <WhatsNewPanel
+          version={version}
+          update={update}
+          language={resolveLanguage(settings.ui_language)}
+        />
+      );
       break;
     case "history":
       title = t.flow.history;
