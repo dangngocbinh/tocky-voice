@@ -23,6 +23,7 @@ mod player_window;
 mod private_file;
 pub mod proxy;
 mod read;
+mod screen_spot;
 mod selection;
 mod session;
 mod tray;

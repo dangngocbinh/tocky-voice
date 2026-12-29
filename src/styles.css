@@ -1490,6 +1490,7 @@ kbd {
   animation: breathe 1.3s ease-in-out infinite;
 }
 
+.overlay__dot--starting,
 .overlay__dot--transcribing,
 .overlay__dot--refining,
 .overlay__dot--pasting {

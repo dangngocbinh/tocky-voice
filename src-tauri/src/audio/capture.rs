@@ -95,11 +95,44 @@ pub fn describe_input_devices() -> Vec<String> {
         .collect()
 }
 
+/// Someone is waiting to speak. Without this the thread competes on equal terms with
+/// every build and sync job on a busy Mac, which is when opening is slowest.
+fn raise_priority() {
+    #[cfg(target_os = "macos")]
+    {
+        extern "C" {
+            fn pthread_set_qos_class_self_np(qos_class: u32, relative_priority: i32) -> i32;
+        }
+        const QOS_CLASS_USER_INTERACTIVE: u32 = 0x21;
+        // Only ever affects the calling thread, and failing leaves it as it was.
+        unsafe { pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0) };
+    }
+}
+
+/// The chosen microphone, kept from the last time it was looked up by name.
+///
+/// Finding it means asking the driver of every input on the machine for its name, which
+/// takes seconds on some Linux and Windows setups and was paid on every take. Dropped
+/// as soon as it fails to open, since unplugging a device invalidates it.
+static KNOWN_DEVICE: std::sync::Mutex<Option<(String, cpal::Device)>> = std::sync::Mutex::new(None);
+
+fn known_device(name: &str) -> Option<cpal::Device> {
+    let known = KNOWN_DEVICE.lock().ok()?;
+    known.as_ref().filter(|(n, _)| n == name).map(|(_, d)| d.clone())
+}
+
+fn remember_device(entry: Option<(String, cpal::Device)>) {
+    if let Ok(mut known) = KNOWN_DEVICE.lock() {
+        *known = entry;
+    }
+}
+
 fn pick_device(name: Option<&str>) -> Result<cpal::Device> {
     let host = cpal::default_host();
     if let Some(name) = name {
         if let Ok(mut devices) = host.input_devices() {
             if let Some(dev) = devices.find(|d| d.name().map(|n| n == name).unwrap_or(false)) {
+                remember_device(Some((name.to_owned(), dev.clone())));
                 return Ok(dev);
             }
         }
@@ -122,6 +155,7 @@ pub fn start(
     std::thread::Builder::new()
         .name("fvt-audio-capture".into())
         .spawn(move || {
+            raise_priority();
             match build_stream(device_name.as_deref(), tx) {
                 Ok(stream) => {
                     let _ = ready_tx.send(Ok(()));
@@ -162,7 +196,19 @@ fn build_stream(
     device_name: Option<&str>,
     tx: UnboundedSender<CaptureChunk>,
 ) -> Result<cpal::Stream> {
-    let device = pick_device(device_name)?;
+    if let Some(device) = device_name.and_then(known_device) {
+        match open_stream(device, tx.clone()) {
+            Ok(stream) => return Ok(stream),
+            Err(e) => {
+                log::info!("the remembered microphone did not open ({e:#}); looking it up again");
+                remember_device(None);
+            }
+        }
+    }
+    open_stream(pick_device(device_name)?, tx)
+}
+
+fn open_stream(device: cpal::Device, tx: UnboundedSender<CaptureChunk>) -> Result<cpal::Stream> {
     let config = device
         .default_input_config()
         .context("reading default input config")?;

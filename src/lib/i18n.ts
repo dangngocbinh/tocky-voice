@@ -88,6 +88,7 @@ const en = {
 
   phase: {
     idle: "Ready",
+    starting: "Opening mic",
     recording: "Listening",
     transcribing: "Transcribing",
     refining: "Polishing",
@@ -618,6 +619,7 @@ const vi: Dictionary = {
 
   phase: {
     idle: "Sẵn sàng",
+    starting: "Đang mở mic",
     recording: "Đang nghe",
     transcribing: "Đang nhận dạng",
     refining: "Đang tinh chỉnh",
