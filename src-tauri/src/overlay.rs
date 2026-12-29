@@ -33,9 +33,9 @@ static SUPPRESSED: AtomicBool = AtomicBool::new(false);
 
 /// Full panel (level meter, transcript, buttons) — matches tauri.conf.json.
 const FULL_SIZE: (f64, f64) = (518.0, 250.0);
-/// The slim bar: one line with the dot, a small meter, the latest words and Stop. Small
+/// The slim bar: the dot, a small meter, the latest two lines of words and Stop. Small
 /// enough to leave the screen readable while dictating about what is on it.
-const COMPACT_SIZE: (f64, f64) = (440.0, 100.0);
+const COMPACT_SIZE: (f64, f64) = (560.0, 100.0);
 
 /// Whether the slim bar is wanted. The page remembers the choice (localStorage) and
 /// re-sends it on load; kept here too so a rebuilt window opens at the right size

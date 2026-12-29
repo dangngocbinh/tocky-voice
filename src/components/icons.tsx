@@ -22,6 +22,12 @@ export const MicIcon = ({ className }: Props) => (
   </svg>
 );
 
+export const StopIcon = ({ className }: Props) => (
+  <svg {...base} className={className} aria-hidden="true">
+    <rect x="4" y="4" width="8" height="8" rx="1.6" fill="currentColor" />
+  </svg>
+);
+
 export const ModesIcon = ({ className }: Props) => (
   <svg {...base} className={className} aria-hidden="true">
     <path d="M2.25 4.25h11.5M2.25 8h7.5M2.25 11.75h4.5" />
