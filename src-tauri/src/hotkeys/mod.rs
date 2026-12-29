@@ -27,7 +27,7 @@ pub enum HotkeyAction {
     /// Discard the current take.
     Cancel,
     NextMode,
-    /// Switch to a mode and immediately start recording in it.
+    /// Record one take in a mode, without selecting it for the takes after.
     SelectMode(String),
     /// Reads the current selection aloud in the active read mode; a second press stops.
     Read,
