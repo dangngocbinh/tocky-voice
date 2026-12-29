@@ -10,15 +10,16 @@
  */
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as api from "./lib/api";
 import { formatAccelerator } from "./lib/format-accelerator";
 import { useDictationEvents, useElapsed } from "./lib/use-dictation-events";
 import { useT } from "./lib/i18n";
-import { useFilterName } from "./lib/use-filter-name";
+import { useLiveSettings } from "./lib/use-live-settings";
 import { formatError } from "./lib/format-error";
 import { CheckIcon, CopyIcon, GrowIcon, ShrinkIcon } from "./components/icons";
+import { AiWorking } from "./components/ai-working";
+import { OverlayFilterSwitch } from "./components/overlay-filter-switch";
 import { Waveform } from "./components/waveform";
 import type { AppSettings } from "./lib/types";
 
@@ -60,7 +61,7 @@ function startDrag(e: MouseEvent) {
 export function OverlayPanel() {
   const { phase, modeId, modeName, transcript, partial, levels, startedAt, error } =
     useDictationEvents();
-  const nameOf = useFilterName();
+  const settings = useLiveSettings();
   const elapsed = useElapsed(startedAt);
   const t = useT();
   const textRef = useRef<HTMLDivElement>(null);
@@ -75,9 +76,20 @@ export function OverlayPanel() {
   }, [transcript, partial]);
 
   const recording = phase === "recording";
+  const refining = phase === "refining";
   // Exactly what is on screen, in the order it is read. Copying anything else would
   // be a button that quietly disagrees with the panel above it.
   const onScreen = [transcript, partial].filter(Boolean).join(" ");
+
+  const filterSwitch = (
+    <OverlayFilterSwitch
+      modes={settings?.modes ?? []}
+      modeId={modeId}
+      modeName={modeName}
+      canSwitch={recording || phase === "starting"}
+      compact={compact}
+    />
+  );
 
   const sizeButton = (
     <button
@@ -100,8 +112,11 @@ export function OverlayPanel() {
         <span className={`overlay__line${error ? " overlay__line--error" : ""}`}>
           {/* Right-aligned in a clipping box, so the newest words stay in view and
               the start of the sentence is what gets cut off. */}
-          <span>{error ? formatError(error, t) : onScreen || t.phase[phase]}</span>
+          <span className={refining && !error ? "is-refining" : undefined}>
+            {error ? formatError(error, t) : refining ? `${t.phase.refining}…` : onScreen || t.phase[phase]}
+          </span>
         </span>
+        {!error && filterSwitch}
         {elapsed && <span className="overlay__timer">{elapsed}</span>}
         {sizeButton}
         {recording && (
@@ -118,9 +133,7 @@ export function OverlayPanel() {
       <div className="overlay__top">
         <span className={`overlay__dot overlay__dot--${phase}`} />
         <span className="overlay__phase">{t.phase[phase]}</span>
-        {modeName && (
-          <span className="overlay__mode">{nameOf({ id: modeId, name: modeName })}</span>
-        )}
+        {filterSwitch}
         {elapsed && <span className="overlay__timer">{elapsed}</span>}
         {onScreen && <CopyButton text={onScreen} />}
         {sizeButton}
@@ -135,7 +148,7 @@ export function OverlayPanel() {
 
       <div className="overlay__text" ref={textRef}>
         {onScreen ? (
-          <>
+          <span className={refining ? "is-refining" : undefined}>
             {transcript}
             {partial && (
               <span className="overlay__partial">
@@ -143,7 +156,7 @@ export function OverlayPanel() {
                 {partial}
               </span>
             )}
-          </>
+          </span>
         ) : (
           !error && (
             <span className="overlay__hint">
@@ -153,7 +166,8 @@ export function OverlayPanel() {
         )}
       </div>
 
-      {recording && <Controls />}
+      {recording && <Controls settings={settings} />}
+      {refining && <AiWorking />}
     </div>
   );
 }
@@ -200,19 +214,8 @@ function CopyButton({ text }: { text: string }) {
  * the reminder there is no visible way to end a take; without the buttons, anyone who
  * reaches for the mouse is stuck.
  */
-function Controls() {
-  const [settings, setSettings] = useState<AppSettings | null>(null);
+function Controls({ settings }: { settings: AppSettings | null }) {
   const t = useT();
-
-  useEffect(() => {
-    const load = () => api.getSettings().then(setSettings).catch(() => undefined);
-    load();
-    const off = listen(api.EVENTS.settingsChanged, load);
-    return () => {
-      off.then((fn) => fn()).catch(() => undefined);
-    };
-  }, []);
-
   const stop = formatAccelerator(settings?.hotkeys.toggle ?? null);
 
   return (

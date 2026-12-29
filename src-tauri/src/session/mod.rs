@@ -31,6 +31,9 @@ pub enum Intent {
     /// paste. `pipeline::finish` hands both to the LLM and reads the result aloud
     /// instead of pasting anything.
     ReadInstruction { selection: String },
+    /// A text box in our own window asked for the words. They go back to it as an event,
+    /// unfiltered, and nothing is pasted, copied or written to history.
+    Note,
 }
 
 /// A recording in flight.
@@ -119,6 +122,24 @@ impl Recorder {
             .unwrap_or_default()
     }
 
+    /// Points the take in progress at another filter. False when there is none.
+    fn retarget(&self, new_mode: &str) -> bool {
+        let Ok(mut slot) = self.active.lock() else {
+            return false;
+        };
+        match &mut *slot {
+            Slot::Empty => false,
+            Slot::Opening { mode_id, .. } => {
+                *mode_id = new_mode.to_owned();
+                true
+            }
+            Slot::Recording(take) => {
+                take.mode_id = new_mode.to_owned();
+                true
+            }
+        }
+    }
+
     /// Frees the slot if it still belongs to `attempt`; false if it was cancelled.
     fn release(&self, attempt: u64) -> bool {
         let Ok(mut slot) = self.active.lock() else {
@@ -203,7 +224,10 @@ pub fn start_with_intent(app: &AppHandle, mode_id: Option<String>, intent: Inten
     // this same panel and times its closing, and a later `show` would cancel that.
     state::emit_status(app, Phase::Starting, &mode_id);
     let _ = app.emit(events::PARTIAL, String::new());
-    overlay::show(app);
+    // A note is shown in the box that asked for it.
+    if !matches!(intent, Intent::Note) {
+        overlay::show(app);
+    }
 
     let opener = app.clone();
     let opening_mode = mode_id.clone();
@@ -318,11 +342,15 @@ fn open_take(app: &AppHandle, opening: Opening) {
             stt_task.abort();
             return;
         };
-        if !matches!(*slot, Slot::Opening { attempt: a, .. } if a == attempt) {
-            // Cancelled while opening. Dropping `capture` closes the device again.
-            stt_task.abort();
-            return;
-        }
+        // Read back from the slot: the filter may have been changed while opening.
+        let mode_id = match &*slot {
+            Slot::Opening { attempt: a, mode_id } if *a == attempt => mode_id.clone(),
+            _ => {
+                // Cancelled while opening. Dropping `capture` closes the device again.
+                stt_task.abort();
+                return;
+            }
+        };
         *slot = Slot::Recording(ActiveTake {
             capture,
             audio_tx: Some(audio_tx),
@@ -624,7 +652,12 @@ pub fn set_active_mode(app: &AppHandle, mode_id: &str) {
         log::warn!("could not persist active mode: {e:#}");
     }
     let _ = app.emit(events::SETTINGS_CHANGED, ());
-    state::emit_status(app, Phase::Idle, mode_id);
+    // Picking a filter while speaking means "use this one for what I am saying". It used
+    // to apply only to the next take, and to announce "idle" in the middle of this one.
+    let phase = state::last_phase();
+    if phase == Phase::Idle || app.state::<Recorder>().retarget(mode_id) {
+        state::emit_status(app, phase, mode_id);
+    }
 }
 
 #[cfg(test)]
@@ -649,6 +682,14 @@ mod tests {
         assert!(recorder.is_recording());
         assert!(matches!(recorder.take(), Slot::Opening { .. }));
         assert!(!recorder.is_recording());
+    }
+
+    #[test]
+    fn a_filter_picked_mid_take_applies_to_that_take() {
+        let recorder = opening(1);
+        assert!(recorder.retarget("other"));
+        assert!(matches!(recorder.take(), Slot::Opening { mode_id, .. } if mode_id == "other"));
+        assert!(!recorder.retarget("other"));
     }
 
     #[test]

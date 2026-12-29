@@ -5,9 +5,9 @@
  * shortcut. "No filter" is simply a mode with the AI pass switched off.
  */
 
-import * as api from "../lib/api";
 import { useT } from "../lib/i18n";
 import type { AppSettings, Mode } from "../lib/types";
+import { FilterPreview } from "./filter-preview";
 import { HotkeyRecorder } from "./hotkey-recorder";
 import { PromptField } from "./prompt-field";
 import { Switch } from "./provider-fields";
@@ -17,9 +17,12 @@ interface Props {
   onSettingsChange: (settings: AppSettings) => void;
   modeId: string;
   onDeleted: () => void;
+  onConfigureAi: () => void;
+  /** Starts a real take through this filter, on the main screen. */
+  onTry: () => void;
 }
 
-export function FilterConfig({ settings, onSettingsChange, modeId, onDeleted }: Props) {
+export function FilterConfig({ settings, onSettingsChange, modeId, onDeleted, onConfigureAi, onTry }: Props) {
   const t = useT();
   const mode = settings.modes.find((m) => m.id === modeId);
   if (!mode) return null;
@@ -97,11 +100,10 @@ export function FilterConfig({ settings, onSettingsChange, modeId, onDeleted }: 
           onChange={(prompt) => updateMode({ prompt })}
         />
       )}
+      {mode.ai_cleanup && <FilterPreview prompt={mode.prompt} onConfigureAi={onConfigureAi} />}
 
       <div className="row row--tight">
-        {/* Testing happens on the main screen's output box: start a take in this
-            filter and watch the result arrive there. */}
-        <button className="btn-primary" onClick={() => api.startRecording(mode.id).catch(() => undefined)}>
+        <button className="btn-primary" onClick={onTry}>
           {t.flow.tryFilter}
         </button>
         <div className="row__control">

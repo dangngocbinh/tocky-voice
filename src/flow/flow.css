@@ -327,6 +327,10 @@
   box-shadow: 0 6px 18px var(--live-glow);
 }
 
+.mic__key {
+  align-self: center;
+  margin-bottom: 8px;
+}
 .mtrace {
   display: flex;
   align-items: center;
@@ -477,6 +481,11 @@
   border-color: var(--accent);
   box-shadow: var(--card-shadow), 0 0 0 3px var(--accent-wash);
 }
+.ffilter:focus-visible,
+.ftile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .is-dragging {
   opacity: 0.5;
   transform: scale(0.98);
@@ -622,6 +631,47 @@
 .fnode--output {
   display: flex;
   flex-direction: column;
+}
+/* Which filter the words go through, or went through. */
+.ofilter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 9px;
+  font-size: 11.5px;
+  color: var(--paper-2);
+}
+.ofilter__icon {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--accent);
+}
+.ofilter__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ofilter__name b {
+  font-weight: 600;
+  color: var(--paper);
+}
+.ofilter__raw {
+  flex: none;
+  padding: 2px 4px;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11.5px;
+}
+.ofilter__raw:hover:not(:disabled) {
+  background: transparent;
+  text-decoration: underline;
+}
+.fnode--output .aiwork {
+  margin: -4px 0 9px;
 }
 .opaper {
   min-height: 132px;

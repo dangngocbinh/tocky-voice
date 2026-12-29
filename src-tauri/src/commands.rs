@@ -145,6 +145,12 @@ pub fn start_recording(app: AppHandle, mode_id: Option<String>) {
     session::start(&app, mode_id);
 }
 
+/// Records for a text box in our own window; the words come back as a `RESULT` event.
+#[tauri::command]
+pub fn start_note_recording(app: AppHandle) {
+    session::start_with_intent(&app, None, session::Intent::Note);
+}
+
 #[tauri::command]
 pub fn stop_recording(app: AppHandle) {
     session::stop(&app);
@@ -298,25 +304,28 @@ pub async fn generate_filter(
         return Err("request is empty".into());
     }
     let llm = crate::state::settings_snapshot(&app).llm.clone();
-    let preset = defaults::preset(&llm.preset)
-        .ok_or_else(|| format!("unknown LLM preset: {}", llm.preset))?;
-    let api_key = if preset.needs_key {
-        match secrets::get_key(preset.secret_key) {
-            Some(k) => Some(k),
-            None => return Err("no AI key configured: add one in Settings first".into()),
-        }
-    } else {
-        None
-    };
-    let raw = crate::refine::refine(crate::refine::RefineRequest {
-        system_prompt: filter_builder::system_prompt(&ui_language),
-        transcript: request,
-        llm,
-        api_key,
-    })
-    .await
-    .map_err(to_err)?;
+    let raw = crate::refine::apply_prompt(llm, &filter_builder::system_prompt(&ui_language), &request)
+        .await
+        .map_err(filter_err)?;
     filter_builder::parse_filter(&raw).map_err(to_err)
+}
+
+/// `no_ai_key` is matched by the UI, which answers it with a button instead of a message.
+fn filter_err(e: crate::refine::ApplyError) -> String {
+    match e {
+        crate::refine::ApplyError::NoKey => "no_ai_key".into(),
+        crate::refine::ApplyError::Failed(e) => to_err(e),
+    }
+}
+
+/// Runs a sample through a filter's instructions, saved or not, so its effect can be
+/// seen before it is trusted with a real dictation.
+#[tauri::command]
+pub async fn preview_filter(app: AppHandle, prompt: String, text: String) -> Result<String, String> {
+    let llm = crate::state::settings_snapshot(&app).llm.clone();
+    crate::refine::apply_prompt(llm, &prompt, &text)
+        .await
+        .map_err(filter_err)
 }
 
 /// Copy-paste meta-prompt for building a filter in ChatGPT/Claude on the web.

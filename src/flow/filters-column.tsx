@@ -9,7 +9,6 @@
  */
 
 import { useRef, useState } from "react";
-import * as api from "../lib/api";
 import { formatAccelerator } from "../lib/format-accelerator";
 import { useFilterName } from "../lib/use-filter-name";
 
@@ -20,12 +19,18 @@ import { PassIcon, SparkleIcon } from "../components/icons";
 import { GearIcon } from "./gear-icon";
 
 const FULL_CARDS = 2;
-/** Pixels the pointer must travel before a press becomes a drag rather than a click. */
-const DRAG_THRESHOLD = 5;
+/** Pixels the pointer must travel before a press starts to look like a drag. */
+const DRAG_THRESHOLD = 8;
+
+function filterAt(e: React.PointerEvent): string | null {
+  const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-mode-id]");
+  return el?.dataset.modeId ?? null;
+}
 
 interface Props {
   settings: AppSettings;
   onSettingsChange: (settings: AppSettings) => void;
+  onSelect: (modeId: string) => void;
   /** The filter the current take runs through, while one is running. */
   liveModeId: string | null;
   onConfigure: (modeId: string) => void;
@@ -36,17 +41,12 @@ interface Props {
 
 /** Factory "Raw" is shown under the name people understand. */
 export function FiltersColumn(props: Props) {
-  const { settings, onSettingsChange, liveModeId, onConfigure, onConfigureAi, onAdd, registerNode } = props;
+  const { settings, onSettingsChange, onSelect, liveModeId, onConfigure, onConfigureAi, onAdd, registerNode } = props;
   const t = useT();
   const nameOf = useFilterName();
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const press = useRef<{ id: string; x: number; y: number; dragging: boolean } | null>(null);
-
-  const select = (id: string) => {
-    api.setActiveMode(id).catch(() => undefined);
-    onSettingsChange({ ...settings, active_mode_id: id });
-  };
 
   const move = (from: string, to: string) => {
     const modes = [...settings.modes];
@@ -72,26 +72,31 @@ export function FiltersColumn(props: Props) {
       setDragId(p.id);
     }
     if (!p.dragging) return;
-    const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-mode-id]");
-    setOverId(under?.dataset.modeId ?? null);
+    setOverId(filterAt(e));
   };
 
-  const onPointerUp = () => {
-    const p = press.current;
+  const endPress = () => {
     press.current = null;
-    if (p?.dragging) {
-      if (overId) move(p.id, overId);
-    } else if (p) {
-      select(p.id);
-    }
     setDragId(null);
     setOverId(null);
+  };
+
+  // Only a drop on another filter reorders. A press that wandered and came back is still
+  // a click: it used to do nothing at all, so a filter clicked with a moving hand looked
+  // picked to the user and was not.
+  const onPointerUp = (e: React.PointerEvent) => {
+    const p = press.current;
+    if (p) {
+      const over = p.dragging ? filterAt(e) : p.id;
+      if (over === p.id) onSelect(p.id);
+      else if (over) move(p.id, over);
+    }
+    endPress();
   };
 
   const item = (mode: Mode, full: boolean) => {
     const active = settings.active_mode_id === mode.id;
     const key = formatAccelerator(mode.hotkey);
-    const mainKey = active ? formatAccelerator(settings.hotkeys.toggle) : null;
     const cls = [
       full ? "ffilter" : "ftile",
       active ? "is-active" : "",
@@ -108,7 +113,15 @@ export function FiltersColumn(props: Props) {
         onPointerDown={(e) => onPointerDown(e, mode.id)}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={endPress}
+        role="button"
+        tabIndex={0}
+        aria-pressed={active}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          onSelect(mode.id);
+        }}
         title={full ? undefined : nameOf(mode)}
       >
         <div className="ffilter__head">
@@ -121,7 +134,6 @@ export function FiltersColumn(props: Props) {
         {full && (
           <div className="ffilter__foot">
             <span className="ffilter__hint">{mode.ai_cleanup ? t.flow.aiRewrite : t.flow.noFilterHint}</span>
-            {mainKey && <kbd title={t.flow.mainKey}>{mainKey}</kbd>}
             {key && <kbd>{key}</kbd>}
           </div>
         )}

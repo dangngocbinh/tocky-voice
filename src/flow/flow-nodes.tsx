@@ -6,9 +6,10 @@
 import { forwardRef, useEffect, useState } from "react";
 import * as api from "../lib/api";
 import { useT } from "../lib/i18n";
-import type { AppSettings, Phase, SttProviderKind } from "../lib/types";
+import type { AppSettings, Phase, SttProviderKind, TakeResult } from "../lib/types";
 import { STT_PROVIDERS } from "../lib/types";
-import { ChevronDownIcon, CopyIcon, KeyboardIcon, MicIcon, PlugIcon } from "../components/icons";
+import { ChevronDownIcon, CopyIcon, KeyboardIcon, MicIcon, PlugIcon, SparkleIcon } from "../components/icons";
+import { AiWorking } from "../components/ai-working";
 import { ProviderLogo } from "../components/provider-logo";
 import { GearIcon } from "./gear-icon";
 
@@ -83,12 +84,27 @@ const BUSY: Phase[] = ["starting", "transcribing", "refining", "pasting"];
 
 export const OutputNode = forwardRef<
   HTMLDivElement,
-  { phase: Phase; transcript: string; partial: string; error: string | null }
->(function OutputNode({ phase, transcript, partial, error }, ref) {
+  {
+    phase: Phase;
+    transcript: string;
+    partial: string;
+    result: TakeResult | null;
+    /** The AI filter in play; null for "no filter". */
+    filterName: string | null;
+    error: string | null;
+    /** Offered next to an error that the AI settings would fix. */
+    onFixAi?: () => void;
+  }
+>(function OutputNode({ phase, transcript, partial, result, filterName, error, onFixAi }, ref) {
   const t = useT();
   const recording = phase === "recording";
   const busy = BUSY.includes(phase);
-  const text = [transcript, partial].filter(Boolean).join(" ");
+  const [showRaw, setShowRaw] = useState(false);
+  useEffect(() => setShowRaw(false), [result]);
+  // Words spoken into another box of this window are not a dictation.
+  const spoken = result?.note ? "" : [transcript, partial].filter(Boolean).join(" ");
+  const done = result && !result.note ? result : null;
+  const text = done ? (showRaw ? done.raw : done.text) : spoken;
 
   return (
     <div ref={ref} className={`fnode fnode--output ${recording ? "is-live" : ""}`}>
@@ -97,23 +113,50 @@ export const OutputNode = forwardRef<
           <KeyboardIcon className="fnode__badge-icon" />
         </span>
         <span className="fnode__title">{t.flow.output}</span>
-        {(busy || recording) && (
+        {/* While the AI works, the line below says so in more detail. */}
+        {(busy || recording) && phase !== "refining" && (
           <span className={`fpill ${recording ? "fpill--live" : ""}`}>{t.phase[phase]}</span>
         )}
       </div>
 
+      {phase === "refining" && <AiWorking filterName={filterName} />}
+      {filterName && phase !== "refining" && (
+        <div className="ofilter">
+          <SparkleIcon className="ofilter__icon" />
+          <span className="ofilter__name">
+            {done?.ai ? t.flow.filteredBy : t.flow.filterInUse} <b>{filterName}</b>
+          </span>
+          {done?.ai && done.raw !== done.text && (
+            <button className="ofilter__raw" onClick={() => setShowRaw(!showRaw)}>
+              {showRaw ? t.flow.showFiltered : t.flow.showRaw}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="opaper">
-        {text ? (
-          <>
+        {done && text ? (
+          text
+        ) : text ? (
+          <span className={phase === "refining" ? "is-refining" : undefined}>
             {transcript}
             {partial && <span className="transcript__partial"> {partial}</span>}
-          </>
+          </span>
         ) : (
           <span className="opaper__empty">{t.flow.outputEmpty}</span>
         )}
         {recording && <span className="opaper__caret" />}
       </div>
-      {error && <div className="fnode__error">{error}</div>}
+      {error && (
+        <div className="fnode__error">
+          {error}
+          {onFixAi && (
+            <button className="ofilter__raw" onClick={onFixAi}>
+              {t.flow.addAiKey}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="fnode__actions">
         <button

@@ -6,6 +6,7 @@
 
 import { forwardRef, useEffect, useState } from "react";
 import * as api from "../lib/api";
+import { formatAccelerator } from "../lib/format-accelerator";
 import { useT } from "../lib/i18n";
 import type { AppSettings } from "../lib/types";
 import { MicIcon } from "../components/icons";
@@ -36,6 +37,7 @@ export const MicNode = forwardRef<HTMLDivElement, Props>(function MicNode(
   }, []);
 
   const level = live ? loud(levels[levels.length - 1] ?? 0) : 0;
+  const mainKey = formatAccelerator(settings.hotkeys.toggle);
   const trace = levels.slice(-TRACE_BARS);
 
   return (
@@ -60,6 +62,13 @@ export const MicNode = forwardRef<HTMLDivElement, Props>(function MicNode(
           <MicIcon className="morb__icon" />
         </span>
       </button>
+
+      {/* Here rather than on a filter: this key starts whichever filter is selected. */}
+      {mainKey && (
+        <kbd className="mic__key" title={t.flow.mainKey}>
+          {mainKey}
+        </kbd>
+      )}
 
       <div className={`mtrace ${live ? "is-live" : ""}`} aria-hidden="true">
         {trace.map((l, i) => (

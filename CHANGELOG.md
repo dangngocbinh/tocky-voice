@@ -17,6 +17,11 @@ Entries before 0.4.0 predate this and are English only.
   bảng đi chỗ khác rồi dùng thêm màn hình ngoài, mỗi lần hiện lại nó bị đẩy ra xa hơn cho
   tới khi ra hẳn ngoài màn hình. Nay nó hiện đúng chỗ, và nếu chỗ cũ không còn trên màn hình
   nào thì tự về vị trí mặc định.
+- **Bấm bộ lọc nào là dùng đúng bộ lọc đó.** Trước đây tay hơi rê lúc bấm, hoặc bấm khi cửa
+  sổ đang nằm sau app khác, thì bộ lọc không được chọn. Đổi bộ lọc giữa lúc đang nói cũng
+  có tác dụng ngay cho câu đó.
+- **Ô Văn bản hiện chữ AI đã viết lại**, bấm "Xem câu gốc" để so với lời bạn nói. Nếu AI
+  không chạy được, app báo rõ lý do.
 
 ### Cải thiện
 
@@ -24,6 +29,14 @@ Entries before 0.4.0 predate this and are English only.
   là mic đã sẵn sàng, bạn cứ nói.
 - **Lần nói tiếp theo trong vòng 30 phút, bảng ghi âm hiện nhanh hơn nhiều** vì không phải
   dựng lại từ đầu.
+- **Thấy rõ lúc AI đang xử lý.** Chữ đã hiện mà AI còn đang viết lại thì có thanh chạy báo,
+  ở cả ô Văn bản lẫn bảng ghi âm.
+- **Đổi bộ lọc ngay trên bảng ghi âm.** Bấm vào tên bộ lọc để chọn cái khác trong lúc đang
+  nói. Khi bảng đã thu nhỏ, mỗi lần bấm sẽ chuyển sang bộ lọc kế tiếp.
+- **Phím tắt hiện đúng chỗ.** Thẻ bộ lọc chỉ hiện phím riêng của nó, phím nói chung nằm ở
+  ô Mic.
+- **Tạo bộ lọc dễ hơn.** Gõ, nói hoặc chọn mẫu có sẵn, xem AI viết lại một câu ví dụ, ưng
+  thì bấm "Lưu và dùng ngay".
 
 ### English
 
@@ -32,6 +45,16 @@ Entries before 0.4.0 predate this and are English only.
 - **The panel answers the key press right away**, showing "Opening mic" until the beep
   tells you it is listening.
 - **It stays ready for 30 minutes after a take**, so the next one appears much faster.
+- **Clicking a filter always selects it**, even with a moving hand or from another app, and
+  switching mid-sentence applies to that sentence.
+- **The Text block shows the AI's version**, with the original one click away, and says why
+  when the AI could not run.
+- **You can see when the AI is still working**, on the main screen and the recording panel.
+- **Change the filter on the recording panel**: click its name while you talk. On the slim
+  bar, each click moves to the next one.
+- **Shortcuts show where they belong**: a filter shows only its own, the main one is on Mic.
+- **Adding a filter is easier**: type, speak or pick an example, see what it does to a
+  sample, then save and use it.
 
 ## [0.6.0] - 2026-12-18
 

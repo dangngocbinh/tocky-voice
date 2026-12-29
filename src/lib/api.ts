@@ -19,6 +19,7 @@ export const EVENTS = {
   status: "fvt://status",
   partial: "fvt://partial",
   transcript: "fvt://transcript",
+  result: "fvt://result",
   level: "fvt://level",
   historyChanged: "fvt://history-changed",
   settingsChanged: "fvt://settings-changed",
@@ -49,6 +50,9 @@ export const keyStatus = () => invoke<Record<string, boolean>>("key_status");
 
 export const startRecording = (modeId?: string) =>
   invoke<void>("start_recording", { modeId: modeId ?? null });
+/** Records for a text box in this window: nothing is filtered, pasted or kept in
+ *  history, and the words arrive as an `EVENTS.result` with `note` set. */
+export const startNoteRecording = () => invoke<void>("start_note_recording");
 export const stopRecording = () => invoke<void>("stop_recording");
 export const cancelRecording = () => invoke<void>("cancel_recording");
 /** While onboarding's "try it" step is mounted, a take started there renders in its
@@ -140,6 +144,9 @@ export const previewVoice = (tts: TtsSettings) => invoke<void>("preview_voice", 
  *  name and AI instructions, using the AI the filters already use. Nothing is saved. */
 export const generateFilter = (request: string, uiLanguage: string) =>
   invoke<GeneratedFilter>("generate_filter", { request, uiLanguage });
+/** Runs a sample through filter instructions, saved or not, and returns the rewrite. */
+export const previewFilter = (prompt: string, text: string) =>
+  invoke<string>("preview_filter", { prompt, text });
 /** The same instructions as a prompt to paste into ChatGPT or Claude on the web. */
 export const filterBuilderPrompt = (uiLanguage: string) =>
   invoke<string>("filter_builder_prompt", { uiLanguage });

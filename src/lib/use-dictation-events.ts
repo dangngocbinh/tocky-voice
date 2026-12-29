@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { EVENTS } from "./api";
-import type { ErrorPayload, Phase, StatusPayload } from "./types";
+import type { ErrorPayload, Phase, StatusPayload, TakeResult } from "./types";
 
 /** How many level samples the waveform keeps on screen. */
 const WAVEFORM_BARS = 48;
@@ -16,6 +16,8 @@ export interface DictationState {
   transcript: string;
   /** Interim hypothesis, replaced as the recognizer refines it. */
   partial: string;
+  /** The finished text of the last take, once its filter has run. */
+  result: TakeResult | null;
   /** Rolling mic levels, oldest first. */
   levels: number[];
   /** `Date.now()` when the current take started; null when idle. */
@@ -29,6 +31,7 @@ const INITIAL: DictationState = {
   modeId: "",
   transcript: "",
   partial: "",
+  result: null,
   levels: new Array(WAVEFORM_BARS).fill(0),
   startedAt: null,
   error: null,
@@ -73,6 +76,7 @@ export function useDictationEvents(): DictationState {
             modeName: payload.mode_name,
             transcript: startingNewTake ? "" : prev.transcript,
             partial: startingNewTake ? "" : prev.partial,
+            result: startingNewTake ? null : prev.result,
             error: startingNewTake ? null : prev.error,
             startedAt: nowRecording
               ? Date.now()
@@ -93,6 +97,10 @@ export function useDictationEvents(): DictationState {
           transcript: joinSegments(prev.transcript, payload),
           partial: "",
         }));
+      }),
+
+      listen<TakeResult>(EVENTS.result, ({ payload }) => {
+        apply((prev) => ({ ...prev, result: payload }));
       }),
 
       listen<number>(EVENTS.level, ({ payload }) => {
