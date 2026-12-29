@@ -11,6 +11,8 @@ Entries before 0.4.0 predate this and are English only.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-29
+
 ### Sửa lỗi
 
 - **"Xem có gì mới" mở đúng nội dung cập nhật**, không còn mở nhầm Cài đặt. Cập nhật xong
