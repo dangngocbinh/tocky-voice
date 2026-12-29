@@ -177,18 +177,18 @@ export function SettingsApp() {
       <header className="topbar">
         <WaveMark className="rail__mark" />
         <span className="rail__name">Tocky Voice</span>
-        {updateAvailable ? (
-          <button
-            className="rail__update"
-            onClick={() => setSheet({ kind: "settings" })}
-            title={`${t.update.newVersionAvailable} v${updateCheck.update?.version}`}
-          >
-            <span className="rail__sub">{version ? `v${version}` : ""}</span>
-            <span className="rail__badge">{t.update.badgeNew}</span>
-          </button>
-        ) : (
+        <button
+          className="rail__update"
+          onClick={() => setSheet({ kind: "whatsNew" })}
+          title={
+            updateAvailable
+              ? `${t.update.newVersionAvailable} v${updateCheck.update?.version}`
+              : t.update.bannerSeeWhatsNew
+          }
+        >
           <span className="rail__sub">{version ? `v${version}` : ""}</span>
-        )}
+          {updateAvailable && <span className="rail__badge">{t.update.badgeNew}</span>}
+        </button>
         <span className="topbar__status">
           <span className={`rail__pip rail__pip--${pip}`} />
           {phase === "idle" ? t.flow.ready : t.phase[phase]}
@@ -219,7 +219,7 @@ export function SettingsApp() {
             <UpdateBanner
               update={updateCheck}
               version={updateCheck.update.version}
-              onSeeWhatsNew={() => setSheet({ kind: "settings" })}
+              onSeeWhatsNew={() => setSheet({ kind: "whatsNew" })}
               onDismiss={() => setBannerDismissed(true)}
             />
           )}

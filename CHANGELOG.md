@@ -11,6 +11,16 @@ Entries before 0.4.0 predate this and are English only.
 
 ## [Unreleased]
 
+### Sửa lỗi
+
+- **"Xem có gì mới" mở đúng nội dung cập nhật**, không còn mở nhầm Cài đặt. Cập nhật xong
+  vẫn xem lại được: bấm vào số phiên bản ở góc trên bên trái.
+
+### English
+
+- **"See what's new" opens the release notes** instead of Settings. You can read them again
+  after updating: click the version number at the top left.
+
 ## [0.7.0] - 2026-12-29
 
 ### Sửa lỗi
