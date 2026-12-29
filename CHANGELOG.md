@@ -11,6 +11,8 @@ Entries before 0.4.0 predate this and are English only.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-29
+
 ### Sửa lỗi
 
 - **Bảng ghi âm không còn biến mất khi dùng màn hình ngoài.** Trước đây, nếu bạn từng kéo
@@ -22,6 +24,7 @@ Entries before 0.4.0 predate this and are English only.
   có tác dụng ngay cho câu đó.
 - **Ô Văn bản hiện chữ AI đã viết lại**, bấm "Xem câu gốc" để so với lời bạn nói. Nếu AI
   không chạy được, app báo rõ lý do.
+- **Cập nhật các thư viện bên trong** lên bản đã vá lỗi bảo mật.
 
 ### Cải thiện
 
@@ -51,6 +54,7 @@ Entries before 0.4.0 predate this and are English only.
   switching mid-sentence applies to that sentence.
 - **The Text block shows the AI's version**, with the original one click away, and says why
   when the AI could not run.
+- **Bundled libraries are updated** to versions with security fixes.
 - **You can see when the AI is still working**, on the main screen and the recording panel.
 - **Change the filter on the recording panel**: click its name while you talk. On the slim
   bar, each click moves to the next one.
