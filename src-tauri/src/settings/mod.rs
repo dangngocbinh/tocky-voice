@@ -287,6 +287,14 @@ impl AppSettings {
         self.modes.iter().find(|m| m.id == id)
     }
 
+    /// The mode a take runs in: the one its own shortcut asked for, else the selected one
+    /// — also when the one asked for has been deleted since.
+    pub fn mode_for_take(&self, asked: Option<&str>) -> &Mode {
+        asked
+            .and_then(|id| self.mode(id))
+            .unwrap_or_else(|| self.active_mode())
+    }
+
     /// LLM config for a mode, falling back to the global one.
     pub fn llm_for(&self, mode: &Mode) -> LlmSettings {
         mode.llm_override.clone().unwrap_or_else(|| self.llm.clone())
@@ -413,6 +421,18 @@ mod default_tests {
     fn the_default_active_mode_actually_exists() {
         let settings = defaults::default_settings();
         assert!(settings.mode(&settings.active_mode_id).is_some());
+    }
+
+    /// The main key used to stay on whichever filter's own key was pressed last.
+    #[test]
+    fn a_filters_own_shortcut_leaves_the_selected_filter_alone() {
+        let settings = defaults::default_settings();
+        let selected = settings.active_mode_id.clone();
+        let other = settings.modes.iter().find(|m| m.id != selected).unwrap().id.clone();
+
+        assert_eq!(settings.mode_for_take(Some(&other)).id, other);
+        assert_eq!(settings.mode_for_take(None).id, selected);
+        assert_eq!(settings.mode_for_take(Some("deleted")).id, selected);
     }
 
     /// The whole read-aloud feature has to start invisible — see plan.md's "Bất biến

@@ -15,11 +15,16 @@ Entries before 0.4.0 predate this and are English only.
 
 - **"Xem có gì mới" mở đúng nội dung cập nhật**, không còn mở nhầm Cài đặt. Cập nhật xong
   vẫn xem lại được: bấm vào số phiên bản ở góc trên bên trái.
+- **Phím riêng của bộ lọc chỉ áp dụng cho câu đang nói.** Trước đây dùng phím riêng một lần
+  là phím nói chung cũng bị đổi sang bộ lọc đó. Nay phím nói chung luôn dùng bộ lọc bạn đã
+  chọn trên màn hình chính.
 
 ### English
 
 - **"See what's new" opens the release notes** instead of Settings. You can read them again
   after updating: click the version number at the top left.
+- **A filter's own shortcut applies to that take only.** It used to switch the main shortcut
+  to that filter too. The main shortcut now always uses the filter you selected.
 
 ## [0.7.0] - 2026-12-29
 

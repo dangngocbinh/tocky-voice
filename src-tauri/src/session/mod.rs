@@ -122,6 +122,15 @@ impl Recorder {
             .unwrap_or_default()
     }
 
+    /// The filter of the take in progress, which need not be the selected one.
+    fn current_mode(&self) -> Option<String> {
+        match &*self.active.lock().ok()? {
+            Slot::Empty => None,
+            Slot::Opening { mode_id, .. } => Some(mode_id.clone()),
+            Slot::Recording(take) => Some(take.mode_id.clone()),
+        }
+    }
+
     /// Points the take in progress at another filter. False when there is none.
     fn retarget(&self, new_mode: &str) -> bool {
         let Ok(mut slot) = self.active.lock() else {
@@ -161,7 +170,8 @@ pub fn toggle(app: &AppHandle) {
     }
 }
 
-/// Begins recording. `mode_id` switches mode first; `None` keeps the active one.
+/// Begins recording. `mode_id` is the mode for this take only and leaves the selected
+/// one as it was, so the main key goes on meaning what it did; `None` uses the selected.
 /// A no-op if a take is already running, so a repeated key press is harmless.
 pub fn start(app: &AppHandle, mode_id: Option<String>) {
     start_with_intent(app, mode_id, Intent::Dictate);
@@ -188,12 +198,8 @@ pub fn start_with_intent(app: &AppHandle, mode_id: Option<String>, intent: Inten
     // the very microphone it just proved was working.
     mic_test::stop(app);
 
-    if let Some(id) = mode_id {
-        set_active_mode(app, &id);
-    }
-
     let settings = state::settings_snapshot(app);
-    let mode_id = settings.active_mode().id.clone();
+    let mode_id = settings.mode_for_take(mode_id.as_deref()).id.clone();
 
     // Capture the target before anything of ours can take focus.
     let target_app = focus::capture();
@@ -627,10 +633,15 @@ pub fn next_mode(app: &AppHandle) {
     if settings.modes.len() < 2 {
         return;
     }
+    // Next after the one on screen, which mid-take is the take's own.
+    let shown = app
+        .state::<Recorder>()
+        .current_mode()
+        .unwrap_or_else(|| settings.active_mode_id.clone());
     let current = settings
         .modes
         .iter()
-        .position(|m| m.id == settings.active_mode_id)
+        .position(|m| m.id == shown)
         .unwrap_or(0);
     let next = &settings.modes[(current + 1) % settings.modes.len()];
     set_active_mode(app, &next.id.clone());
@@ -688,6 +699,7 @@ mod tests {
     fn a_filter_picked_mid_take_applies_to_that_take() {
         let recorder = opening(1);
         assert!(recorder.retarget("other"));
+        assert_eq!(recorder.current_mode().as_deref(), Some("other"));
         assert!(matches!(recorder.take(), Slot::Opening { mode_id, .. } if mode_id == "other"));
         assert!(!recorder.retarget("other"));
     }

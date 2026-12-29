@@ -160,13 +160,13 @@ const en = {
   modes: {
     title: "Modes",
     lede:
-      "Each mode is a set of instructions for the AI pass. Give one a hotkey and it switches mode and starts recording in a single press.",
+      "Each mode is a set of instructions for the AI pass. Give one a hotkey to record a take with it in a single press.",
     add: "+ Add mode",
     active: "active",
     bound: "bound",
     name: "Name",
     hotkey: "Hotkey",
-    hotkeyHint: "Switches to this mode and starts recording.",
+    hotkeyHint: "Records one take with this filter. The selected filter stays as it is.",
     notSet: "Not set",
     aiCleanup: "Run AI cleanup",
     aiCleanupHint: "Off is the fastest path — the raw transcript is pasted immediately.",
@@ -715,13 +715,13 @@ const vi: Dictionary = {
   modes: {
     title: "Bộ lọc",
     lede:
-      "Mỗi bộ lọc là một bộ hướng dẫn cho AI. Gán phím tắt cho bộ lọc nào thì một lần bấm vừa chuyển bộ lọc vừa bắt đầu thu.",
+      "Mỗi bộ lọc là một bộ hướng dẫn cho AI. Gán phím tắt cho bộ lọc nào thì bấm phím đó là nói ngay với bộ lọc ấy.",
     add: "+ Thêm bộ lọc",
     active: "đang dùng",
     bound: "có phím",
     name: "Tên",
     hotkey: "Phím tắt",
-    hotkeyHint: "Chuyển sang bộ lọc này và bắt đầu thu.",
+    hotkeyHint: "Nói một câu với bộ lọc này. Bộ lọc đang chọn vẫn giữ nguyên.",
     notSet: "Chưa đặt",
     aiCleanup: "Cho AI tinh chỉnh",
     aiCleanupHint: "Tắt là nhanh nhất — văn bản thô được dán ngay.",
