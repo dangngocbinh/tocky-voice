@@ -1,10 +1,8 @@
 /**
- * About: who made this, and where to get the API keys it needs.
+ * About: what to know before using the app, where to send feedback, and who made it.
  *
- * The signup list matters more than the credits: someone installing this has an app
- * that does nothing until they hold accounts at two separate vendors. Putting the
- * links here — with what each one actually costs — is the difference between the app
- * working on day one and being abandoned at the first empty key field.
+ * Kept short on purpose: each block answers one question under its own heading, so
+ * it can be scanned rather than read.
  */
 
 import * as api from "../lib/api";
@@ -13,6 +11,9 @@ import type { UseUpdateCheck } from "../lib/use-update-check";
 import { UpdateStatusSection } from "./update-status-section";
 import mecodeLogo from "../assets/brand/mecode-logo.png";
 import donateQr from "../assets/brand/donate-qr.png";
+
+const REPO_URL = "https://github.com/dangngocbinh/tocky-voice";
+const TINYASR_URL = "https://github.com/dkaraush/tinyasr";
 
 interface Props {
   version: string | null;
@@ -26,12 +27,45 @@ export function AboutPanel({ version, update }: Props) {
   return (
     <>
       <h1 className="view__title">{t.about.title}</h1>
-      <p className="view__tagline">{t.onboarding.tagline}</p>
-      <p className="view__lede">
-{t.about.lede}
-      </p>
+      <p className="view__lede">{t.about.lede}</p>
 
       <UpdateStatusSection version={version} update={update} />
+
+      <section className="section">
+        <h2 className="section__title">{t.about.beforeSection}</h2>
+        <div className="row row--stack">
+          <dl className="facts-list">
+            {t.about.before.map((item) => (
+              <div key={item.title}>
+                <dt>{item.title}</dt>
+                <dd>{item.body}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      <section className="section">
+        <h2 className="section__title">{t.about.sourceTitle}</h2>
+        <div className="row">
+          <div>
+            <div className="row__label">Zalo 0965095174</div>
+            <span className="row__hint">{t.about.feedbackBody}</span>
+          </div>
+          <div className="row__control">
+            <button onClick={() => open("https://zalo.me/0965095174")}>{t.about.feedbackLink} ↗</button>
+          </div>
+        </div>
+        <div className="row">
+          <div>
+            <div className="row__label">github.com/dangngocbinh/tocky-voice</div>
+            <span className="row__hint">{t.about.sourceBody}</span>
+          </div>
+          <div className="row__control">
+            <button onClick={() => open(REPO_URL)}>{t.about.sourceLink} ↗</button>
+          </div>
+        </div>
+      </section>
 
       <section className="section">
         <h2 className="section__title">{t.about.madeBy}</h2>
@@ -39,33 +73,16 @@ export function AboutPanel({ version, update }: Props) {
           <img className="author__logo" src={mecodeLogo} alt="ME Code" width={64} height={64} />
           <div>
             <div className="author__name">ME Code</div>
-            <p className="author__tag">
-              AI Automation Academy &amp; Product Lab — dạy và xây sản phẩm ứng dụng AI,
-              VibeCode, AI Agent và tự động hoá.
-            </p>
+            <p className="author__tag">{t.about.makerTag}</p>
             <div className="author__links">
               <button className="btn-quiet" onClick={() => open("https://mecode.pro")}>
                 mecode.pro ↗
               </button>
-              {/* Email only. A phone number in an open-source app ends up scraped from
-                  the repository and screenshots long after it stops being wanted. */}
+              <button className="btn-quiet" onClick={() => open("https://mecode.pro/khoa-hoc")}>
+                {t.about.coursesLink} ↗
+              </button>
               <span className="muted">binh@mecode.pro</span>
             </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="section">
-        <h2 className="section__title">{t.about.coursesTitle}</h2>
-        <div className="row">
-          <div>
-            <div className="row__label">ME Code</div>
-            <span className="row__hint">{t.about.coursesBody}</span>
-          </div>
-          <div className="row__control">
-            <button onClick={() => open("https://mecode.pro/khoa-hoc")}>
-              {t.about.coursesLink} ↗
-            </button>
           </div>
         </div>
       </section>
@@ -78,19 +95,12 @@ export function AboutPanel({ version, update }: Props) {
           <img className="donate__qr" src={donateQr} alt="VietQR — MB Bank, Dang Ngoc Binh" />
           <p className="row__hint">{t.about.supportBody}</p>
         </div>
-      </section>
-
-      <section className="section">
-        <h2 className="section__title">{t.about.beforeSection}</h2>
-        <div className="row row--stack">
-          <ul className="facts">
-            {t.about.privacy.map((fact) => (
-              <li key={fact.lead}>
-                <strong>{fact.lead}</strong> {fact.body}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <p className="row__hint">
+          {t.about.credits}{" "}
+          <button className="btn-quiet" onClick={() => open(TINYASR_URL)}>
+            github.com/dkaraush/tinyasr ↗
+          </button>
+        </p>
       </section>
     </>
   );

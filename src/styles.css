@@ -2692,3 +2692,12 @@ a:hover {
     animation-duration: 3s;
   }
 }
+
+.local-model { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.onb__choices + .onb__lede { margin-top: 12px; }
+.local-model__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.local-model__error { color: #e5484d; font-size: 12px; overflow-wrap: anywhere; }
+
+.facts-list { margin: 0; display: grid; gap: 12px; font-size: 12.5px; line-height: 1.55; }
+.facts-list dt { color: var(--paper); font-weight: 600; }
+.facts-list dd { margin: 2px 0 0; color: var(--paper-2); }

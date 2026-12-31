@@ -213,6 +213,8 @@ pub fn run() {
             commands::filter_builder_prompt,
             commands::test_stt_key,
             commands::list_stt_models,
+            commands::local_model_status,
+            commands::download_local_model,
             commands::list_models,
             commands::show_main_window,
             commands::suspend_hotkeys,

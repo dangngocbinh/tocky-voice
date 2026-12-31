@@ -123,8 +123,15 @@ pub fn delete_api_key(account: String) -> Result<(), String> {
 
 /// Map of credential name → configured, for every provider the UI can show.
 #[tauri::command]
-pub fn key_status() -> HashMap<String, bool> {
+pub fn key_status(app: AppHandle, state: tauri::State<AppState>) -> HashMap<String, bool> {
     let mut status = HashMap::new();
+    // "Configured" for on-device recognition means its model is on disk.
+    let language = state.settings.lock().expect("settings lock").stt.language.clone();
+    status.insert(
+        "local".to_string(),
+        crate::stt::local::store::dir(&app)
+            .is_ok_and(|dir| crate::stt::local::store::is_installed(&dir, &language)),
+    );
     // Sourced from the migration list rather than a second hand-written array: the two
     // drifted apart once already and a provider missing here reports "no key" forever,
     // however many times its key is actually saved.
@@ -343,11 +350,56 @@ pub fn filter_builder_prompt(ui_language: String) -> String {
 /// has not reached disk yet and reading the snapshot would test the previous one.
 #[tauri::command]
 pub async fn test_stt_key(stt: settings::SttSettings) -> Result<(), String> {
+    if stt.provider == settings::SttProviderKind::Local {
+        return Ok(());
+    }
     let account = secrets::stt_account(&stt.provider);
     let Some(api_key) = secrets::get_key(account) else {
         return Err(format!("no key saved for {account}"));
     };
     crate::stt::probe(&stt, api_key).await.map_err(to_err)
+}
+
+#[derive(Serialize)]
+pub struct LocalModelStatus {
+    pub installed: bool,
+    /// Download size of everything the language needs; 0 when it is not covered.
+    pub size_bytes: u64,
+    pub languages: Vec<&'static str>,
+}
+
+/// Whether on-device recognition is ready for `language`, and what it can cover.
+#[tauri::command]
+pub fn local_model_status(app: AppHandle, language: String) -> Result<LocalModelStatus, String> {
+    use crate::stt::local::{catalogue, store};
+    let dir = store::dir(&app).map_err(to_err)?;
+    Ok(LocalModelStatus {
+        installed: store::is_installed(&dir, &language),
+        size_bytes: store::files_for(&language)
+            .map(|files| files.iter().map(|f| f.bytes).sum())
+            .unwrap_or(0),
+        languages: catalogue::LANGUAGES.iter().map(|(code, _)| *code).collect(),
+    })
+}
+
+/// Downloads the model for `language`, emitting `local-model-progress` in percent.
+#[tauri::command]
+pub async fn download_local_model(app: AppHandle, language: String) -> Result<(), String> {
+    use crate::stt::local::store;
+    // Two writers on one part file would corrupt it.
+    static BUSY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _busy = BUSY.lock().await;
+
+    let dir = store::dir(&app).map_err(to_err)?;
+    let last = std::sync::atomic::AtomicU64::new(u64::MAX);
+    store::download(&dir, &language, |done, total| {
+        let percent = done * 100 / total.max(1);
+        if last.swap(percent, std::sync::atomic::Ordering::Relaxed) != percent {
+            let _ = app.emit("local-model-progress", percent);
+        }
+    })
+    .await
+    .map_err(|e| format!("{e:#}"))
 }
 
 /// Live list of realtime speech models the selected provider offers right now.

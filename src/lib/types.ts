@@ -2,7 +2,7 @@
 
 import type { UiTheme } from "./theme";
 
-export type SttProviderKind = "soniox" | "deepgram" | "assembly_ai";
+export type SttProviderKind = "soniox" | "deepgram" | "assembly_ai" | "local";
 
 export interface SttSettings {
   provider: SttProviderKind;
@@ -215,7 +215,7 @@ export const STT_PROVIDERS: {
    * One badge, not a row of them: the badge answers "why would I pick this one",
    * and a provider with four chips answers nothing.
    */
-  badge: "best_vietnamese" | "free_credit";
+  badge: "best_vietnamese" | "free_credit" | "on_device";
   /** What a new account gets, or null when the vendor bills from the first minute. */
   freeCredit: string | null;
   /** Streaming price in USD per hour, so the trade-off is comparable at a glance. */
@@ -233,6 +233,18 @@ export const STT_PROVIDERS: {
     freeCredit: null,
     hourlyUsd: 0.12,
     fallbackModels: ["stt-rt-v6", "stt-rt-v5"],
+  },
+  // TinyASR on this machine. `secret` holds no key: `keyStatus` reports whether its
+  // model is downloaded under that name.
+  {
+    id: "local",
+    label: "TinyASR",
+    secret: "local",
+    signupUrl: "https://github.com/dkaraush/tinyasr",
+    badge: "on_device",
+    freeCredit: null,
+    hourlyUsd: 0,
+    fallbackModels: [],
   },
   {
     id: "deepgram",
@@ -266,6 +278,7 @@ export type ErrorKind =
   | "no_paste_target"
   | "delivery_failed"
   | "no_stt_key"
+  | "no_local_model"
   | "no_llm_key"
   | "cleanup_failed"
   | "mic_unavailable"

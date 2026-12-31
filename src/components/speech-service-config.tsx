@@ -12,6 +12,7 @@ import { useT } from "../lib/i18n";
 import { LANGUAGES } from "../lib/languages";
 import type { AppSettings, SttProviderKind } from "../lib/types";
 import { STT_PROVIDERS } from "../lib/types";
+import { LocalModelSetup } from "./local-model-setup";
 import { KeyField, ModelPicker } from "./provider-fields";
 import { ProviderLogo } from "./provider-logo";
 import { SttBadge, useSttNote } from "./stt-provider-badges";
@@ -51,6 +52,26 @@ export function SpeechServiceConfig({ settings, onSettingsChange, provider }: Pr
       setTest({ busy: false, result: `${t.providers.sttTestFailed} ${e}` });
     }
   };
+
+  if (provider === "local") {
+    return (
+      <>
+        <div className="pick__name" style={{ marginBottom: 6 }}>
+          <ProviderLogo id={provider} size={28} />
+          {info.label}
+          <SttBadge provider={info} />
+        </div>
+        <p className="pick__note">{note}</p>
+        <p className="pick__note">{t.stt.guide}</p>
+        {!inUse && (
+          <button className="btn-primary" onClick={() => setStt({ provider })}>
+            {t.flow.service}: {info.label}
+          </button>
+        )}
+        <LocalModelSetup settings={settings} onSettingsChange={onSettingsChange} />
+      </>
+    );
+  }
 
   return (
     <>

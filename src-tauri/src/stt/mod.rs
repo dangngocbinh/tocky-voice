@@ -7,6 +7,7 @@
 
 pub mod assemblyai;
 pub mod deepgram;
+pub mod local;
 pub mod models;
 pub mod soniox;
 
@@ -104,6 +105,7 @@ pub fn build_protocol(settings: &SttSettings, api_key: String) -> Box<dyn WsProt
         SttProviderKind::Soniox => Box::new(soniox::Soniox::new(settings, api_key)),
         SttProviderKind::Deepgram => Box::new(deepgram::Deepgram::new(settings, api_key)),
         SttProviderKind::AssemblyAi => Box::new(assemblyai::AssemblyAi::new(api_key)),
+        SttProviderKind::Local => unreachable!("on-device recognition has no socket; see stt::local"),
     }
 }
 

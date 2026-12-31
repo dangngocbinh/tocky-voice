@@ -18,6 +18,15 @@ Neither font is modified. Under OFL 1.1 they may be bundled and redistributed wi
 software, including commercially; what is not allowed is selling the fonts on their own,
 or releasing a modified version under the original Reserved Font Name.
 
+## Speech recognition on this computer
+
+| Component | Author | Licence |
+| --- | --- | --- |
+| [TinyASR](https://github.com/dkaraush/tinyasr), source copied to `src-tauri/crates/tinyasr` | Dmytro Karaush | [Apache 2.0](../src-tauri/crates/tinyasr/LICENSE) |
+| [TinyASR models](https://huggingface.co/TelegramMessenger/TinyASR), downloaded by the user | Dmytro Karaush | Apache 2.0 |
+| Silero VAD, downloaded with the model | Silero Team | MIT |
+| YODAS v3, training data of the models | — | CC BY 3.0 |
+
 ## Code dependencies
 
 Audited across 651 Rust crates and the four production npm packages: everything is

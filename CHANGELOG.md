@@ -11,6 +11,31 @@ Entries before 0.4.0 predate this and are English only.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-31
+
+### Mới
+
+- **Nhận giọng ngay trên máy, miễn phí** (TinyASR của Dmytro Karaush, Apache 2.0). Không
+  cần API key, không cần mạng sau khi tải model (~39 MB cho tiếng Việt), giọng nói không
+  rời máy. Đây là mặc định cho người cài mới; ai đang dùng dịch vụ online thì giữ nguyên.
+  Cần chính xác (họp dài, nhiều từ tiếng Anh, tên riêng) thì vẫn nên dùng Soniox.
+- **Trang Giới thiệu ngắn gọn hơn**, có link mã nguồn trên GitHub và Zalo để góp ý.
+- **Cài đặt lần đầu còn 3 bước.**
+
+Bản trên máy mới được thử trên Linux; trên macOS và Windows nếu thấy chưa ổn, nhắn Zalo
+góp ý nhé.
+
+### English
+
+- **Free on-device speech recognition** (TinyASR by Dmytro Karaush, Apache 2.0). No API key,
+  no network after downloading the model (~39 MB for Vietnamese), and audio stays on your
+  computer. It is the default for new installs; existing users keep their current service.
+  For accuracy (long meetings, English words, proper names) Soniox is still the better choice.
+- **A shorter About page**, with links to the source on GitHub and to Zalo for feedback.
+- **First-time setup is down to 3 steps.**
+
+So far the on-device engine has only been tried on Linux.
+
 ## [0.7.1] - 2026-12-29
 
 ### Sửa lỗi

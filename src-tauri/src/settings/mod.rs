@@ -20,6 +20,8 @@ pub enum SttProviderKind {
     Soniox,
     Deepgram,
     AssemblyAi,
+    /// TinyASR, run on this machine. No key.
+    Local,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

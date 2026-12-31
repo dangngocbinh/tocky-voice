@@ -94,12 +94,20 @@ App dẫn bạn qua 4 bước, và có thể chạy lại bất cứ lúc nào t
 **Cài đặt → Chạy lại hướng dẫn**:
 
 1. **Ngôn ngữ** — tiếng Việt hoặc tiếng Anh (hoặc theo hệ thống).
-2. **Dịch vụ giọng nói** — chọn một nhà cung cấp và dán API key miễn phí. Không có key thì
-   app không làm được gì cả, nên bước này không cho bỏ qua.
+2. **Cách nhận giọng** — mặc định là chạy **trên máy, miễn phí**: chỉ cần tải model một
+   lần, không cần API key. Cần chính xác thì chọn dịch vụ online và dán key.
 3. **Quyền** (chỉ macOS) — xem bên dưới.
 4. **Thử một lần** — nói một câu, xem chữ hiện ra, rồi bắt đầu dùng thật.
 
-### Lấy key giọng nói (miễn phí)
+### Nhận giọng trên máy, hay dùng Soniox?
+
+- **Trên máy (mặc định):** miễn phí, không cần mạng, giọng nói không rời máy. Hợp câu ngắn.
+  Dùng [TinyASR](https://github.com/dkaraush/tinyasr) của Dmytro Karaush (Apache 2.0),
+  tốn khoảng 150 MB RAM khi đang đọc chính tả.
+- **Soniox (khuyên dùng khi cần chính xác):** họp dài, nhiều từ tiếng Anh và tên riêng.
+  Máy cũng nhẹ hơn vì nhận giọng chạy trên máy chủ của Soniox.
+
+### Lấy key giọng nói
 
 | Nhà cung cấp | Credit miễn phí | Giá streaming | Nên chọn khi |
 | --- | --- | --- | --- |
@@ -423,6 +431,11 @@ thuộc giấy phép bản quyền, và không nằm trong phần được cấp
 Nói dễ hiểu: xây gì trên nền này cũng được, nhưng hãy đặt tên riêng và icon riêng cho bản
 của bạn, đừng phát hành thứ trông như từ chúng tôi ra. Ghi "dựa trên Tocky Voice của ME
 Code" thì hoàn toàn ổn và rất được hoan nghênh.
+
+## Góp ý
+
+Báo lỗi hoặc đề xuất ở [GitHub Issues](https://github.com/dangngocbinh/tocky-voice/issues),
+hoặc nhắn Zalo [0965095174](https://zalo.me/0965095174).
 
 ## Tác giả
 

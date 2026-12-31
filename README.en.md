@@ -101,7 +101,15 @@ The app walks you through setup in four steps, and you can re-run it any time fr
 3. **Permission** (macOS only) — see below.
 4. **Try it** — say a sentence and watch the words appear, then go use it for real.
 
-### Getting a speech key (free)
+### On-device or Soniox?
+
+- **On-device (default):** free, offline once the model is downloaded, audio stays on your
+  machine. Good for short sentences. Uses [TinyASR](https://github.com/dkaraush/tinyasr) by
+  Dmytro Karaush (Apache 2.0), about 150 MB of memory while dictating.
+- **Soniox (recommended when accuracy matters):** long meetings, many English words and
+  proper names. Also lighter on your computer, since recognition runs on Soniox's servers.
+
+### Getting a speech key
 
 | Provider | Free credit | Streaming price | Pick it when |
 | --- | --- | --- | --- |
@@ -432,6 +440,11 @@ copyright licence, and they are not part of the grant above.
 In practice: build whatever you like on this, but give your version its own name and its
 own icon rather than shipping something that looks like it came from us. Saying "based on
 Tocky Voice by ME Code" is fine and appreciated.
+
+## Feedback
+
+Report bugs or suggest features in [GitHub Issues](https://github.com/dangngocbinh/tocky-voice/issues),
+or message the author on Zalo: [0965095174](https://zalo.me/0965095174).
 
 ## Credits
 
