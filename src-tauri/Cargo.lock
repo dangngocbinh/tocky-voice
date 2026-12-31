@@ -5316,6 +5316,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyasr"
+version = "0.1.0"
+
+[[package]]
 name = "tinystr"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5342,7 +5346,7 @@ checksum = "1f3ccbac311fea05f86f61904b462b55fb3df8837a366dfc601a0161d0532f20"
 
 [[package]]
 name = "tockyvoice"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -5353,6 +5357,7 @@ dependencies = [
  "cpal",
  "enigo",
  "env_logger",
+ "flate2",
  "futures-util",
  "hound",
  "keyring",
@@ -5365,6 +5370,7 @@ dependencies = [
  "rustls-native-certs",
  "serde",
  "serde_json",
+ "sha2",
  "sys-locale",
  "tauri",
  "tauri-build",
@@ -5375,6 +5381,7 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "tinyasr",
  "tokio",
  "tokio-tungstenite",
  "urlencoding",

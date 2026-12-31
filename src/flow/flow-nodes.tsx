@@ -26,7 +26,9 @@ export const ServiceNode = forwardRef<
   const [keys, setKeys] = useState<Record<string, boolean>>({});
   useEffect(() => {
     api.keyStatus().then(setKeys).catch(() => undefined);
-  }, [settings.stt.provider]);
+  // The on-device model is ready per language, and a finished download re-saves
+  // the settings, so any settings change is worth a re-read.
+  }, [settings]);
 
   const current = STT_PROVIDERS.find((p) => p.id === settings.stt.provider) ?? STT_PROVIDERS[0];
   const model =
@@ -53,7 +55,9 @@ export const ServiceNode = forwardRef<
       </button>
       <div className={`svc__status ${ready ? "is-ok" : "is-todo"}`}>
         <span className="svc__dot" />
-        <span className="svc__status-text">{ready ? t.providers.keySet : t.providers.noKey}</span>
+        <span className="svc__status-text">{current.id === "local"
+            ? ready ? t.localModel.ready : t.localModel.missing
+            : ready ? t.providers.keySet : t.providers.noKey}</span>
         <GearIcon label={`${current.label} ${t.flow.serviceConfig}`} onClick={() => onConfigure(current.id)} />
       </div>
 

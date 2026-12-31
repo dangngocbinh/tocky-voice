@@ -16,15 +16,12 @@
 
 import { useState } from "react";
 import { useT } from "../lib/i18n";
-import type { UiLanguage } from "../lib/i18n";
 import { isMac } from "../lib/platform";
 import type { AppSettings } from "../lib/types";
-import { StepLanguage } from "./step-language";
 import { StepMic } from "./step-mic";
 import { StepSpeech } from "./step-speech";
 import { StepPermission } from "./step-permission";
 import { StepTryIt } from "./step-try-it";
-import { StepReadAloud } from "./step-read-aloud";
 
 interface Props {
   settings: AppSettings;
@@ -39,11 +36,11 @@ interface Props {
 // the microphone is the first step that sets anything up.
 const STEPS = (
   isMac
-    ? (["language", "mic", "speech", "permission", "try", "readAloud"] as const)
-    : (["language", "mic", "speech", "try", "readAloud"] as const)
+    ? (["mic", "speech", "permission", "try"] as const)
+    : (["mic", "speech", "try"] as const)
 ) as readonly StepId[];
 
-export type StepId = "language" | "mic" | "speech" | "permission" | "try" | "readAloud";
+export type StepId = "mic" | "speech" | "permission" | "try";
 
 export function OnboardingFlow({ settings, onSettingsChange, onDone }: Props) {
   const [index, setIndex] = useState(0);
@@ -54,28 +51,14 @@ export function OnboardingFlow({ settings, onSettingsChange, onDone }: Props) {
   const last = index === STEPS.length - 1;
 
   const titles: Record<StepId, string> = {
-    language: t.onboarding.languageTitle,
     mic: t.onboarding.micTitle,
     speech: t.onboarding.speechTitle,
     permission: t.onboarding.permissionTitle,
     try: t.onboarding.tryTitle,
-    readAloud: t.onboarding.readAloudTitle,
   };
 
   const finish = () => {
     onSettingsChange({ ...settings, onboarding_completed: true });
-    onDone();
-  };
-
-  // The one path that also flips a setting: combined into a single update so the
-  // enable and the "onboarding is done" flag land together, not as two renders that
-  // could otherwise race and drop one of them.
-  const enableReadAloudAndFinish = () => {
-    onSettingsChange({
-      ...settings,
-      tts: { ...settings.tts, enabled: true },
-      onboarding_completed: true,
-    });
     onDone();
   };
 
@@ -98,6 +81,19 @@ export function OnboardingFlow({ settings, onSettingsChange, onDone }: Props) {
               />
             ))}
           </div>
+          {/* The OS locale is often English on a Vietnamese speaker's machine, so the
+              switch has to be reachable before any of these screens can be read. */}
+          <div className="onb__lang">
+            {(["vi", "en"] as const).map((code) => (
+              <button
+                key={code}
+                className={`btn-quiet ${settings.ui_language === code ? "onb__lang--on" : ""}`}
+                onClick={() => onSettingsChange({ ...settings, ui_language: code })}
+              >
+                {code === "vi" ? "Tiếng Việt" : "English"}
+              </button>
+            ))}
+          </div>
           <h1 className="onb__title">{titles[step]}</h1>
           <span className="onb__count">
             {index + 1} / {STEPS.length}
@@ -105,16 +101,6 @@ export function OnboardingFlow({ settings, onSettingsChange, onDone }: Props) {
         </header>
 
         <div className="onb__body">
-          {step === "language" && (
-            <StepLanguage
-              value={settings.ui_language}
-              onChange={(ui_language: UiLanguage) =>
-                onSettingsChange({ ...settings, ui_language })
-              }
-              theme={settings.theme}
-              onThemeChange={(theme) => onSettingsChange({ ...settings, theme })}
-            />
-          )}
           {step === "mic" && (
             <StepMic
               settings={settings}
@@ -131,9 +117,6 @@ export function OnboardingFlow({ settings, onSettingsChange, onDone }: Props) {
           )}
           {step === "permission" && <StepPermission onReadyChange={setCanAdvance} />}
           {step === "try" && <StepTryIt settings={settings} />}
-          {step === "readAloud" && (
-            <StepReadAloud settings={settings} onEnableAndFinish={enableReadAloudAndFinish} />
-          )}
         </div>
 
         <footer className="onb__foot">
@@ -155,11 +138,7 @@ export function OnboardingFlow({ settings, onSettingsChange, onDone }: Props) {
               </button>
             )}
             <button className="btn-primary" onClick={next} disabled={!canAdvance}>
-              {step === "readAloud"
-                ? t.onboarding.readAloudLater
-                : last
-                  ? t.onboarding.finish
-                  : t.onboarding.next}
+              {last ? t.onboarding.finish : t.onboarding.next}
             </button>
           </div>
         </footer>

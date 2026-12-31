@@ -9,10 +9,11 @@ mod pipeline;
 use crate::audio::{capture, feedback, mic_test, resample};
 use crate::focus;
 use crate::overlay;
-use crate::settings::secrets;
+use crate::settings::{secrets, SttProviderKind, SttSettings};
 use crate::errors::{ErrorKind, ErrorPayload};
 use crate::state::{self, emit_error, events, Phase};
 use crate::stt;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -67,6 +68,38 @@ struct ActiveTake {
     /// even if the user clicks the overlay before stopping.
     target_app: focus::TargetApp,
     stt_task: tauri::async_runtime::JoinHandle<anyhow::Result<stt::StreamOutcome>>,
+    finalize_timeout: Duration,
+}
+
+/// What will turn this take's audio into text, resolved before the microphone opens.
+enum Engine {
+    Cloud(Box<dyn stt::WsProtocol>),
+    Local { dir: PathBuf, language: String },
+}
+
+impl Engine {
+    fn pick(app: &AppHandle, settings: &SttSettings) -> Result<Self, ErrorPayload> {
+        if settings.provider == SttProviderKind::Local {
+            let language = settings.language.clone();
+            return match stt::local::store::dir(app) {
+                Ok(dir) if stt::local::store::is_installed(&dir, &language) => {
+                    Ok(Engine::Local { dir, language })
+                }
+                _ => Err(ErrorPayload::new(ErrorKind::NoLocalModel)),
+            };
+        }
+        let key = secrets::get_key(secrets::stt_account(&settings.provider)).ok_or_else(|| {
+            ErrorPayload::with_detail(ErrorKind::NoSttKey, format!("{:?}", settings.provider))
+        })?;
+        Ok(Engine::Cloud(stt::build_protocol(settings, key)))
+    }
+
+    fn finalize_timeout(&self) -> Duration {
+        match self {
+            Engine::Cloud(_) => FINALIZE_TIMEOUT,
+            Engine::Local { .. } => LOCAL_FINALIZE_TIMEOUT,
+        }
+    }
 }
 
 /// Peak amplitude (0..1) a chunk has to reach to count as "the microphone is live".
@@ -82,6 +115,10 @@ const AUDIBLE_PEAK: f32 = 0.01;
 /// nor answers, and without an outer bound the panel sits on "transcribing" until the
 /// app is restarted. Generous enough that a merely slow provider still lands.
 const FINALIZE_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// On-device recognition on a slow machine can still be working through queued
+/// audio after the key is released, and it cannot half-die the way a socket can.
+const LOCAL_FINALIZE_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Where the one take there can be currently stands.
 #[derive(Default)]
@@ -204,13 +241,13 @@ pub fn start_with_intent(app: &AppHandle, mode_id: Option<String>, intent: Inten
     // Capture the target before anything of ours can take focus.
     let target_app = focus::capture();
 
-    let Some(api_key) = secrets::get_key(secrets::stt_account(&settings.stt.provider)) else {
-        emit_error(
-            app,
-            ErrorPayload::with_detail(ErrorKind::NoSttKey, format!("{:?}", settings.stt.provider)),
-        );
-        feedback::play(feedback::Cue::Error, settings.audio.feedback_volume);
-        return;
+    let engine = match Engine::pick(app, &settings.stt) {
+        Ok(engine) => engine,
+        Err(payload) => {
+            emit_error(app, payload);
+            feedback::play(feedback::Cue::Error, settings.audio.feedback_volume);
+            return;
+        }
     };
 
     let attempt = ATTEMPT.fetch_add(1, Ordering::Relaxed) + 1;
@@ -249,7 +286,7 @@ pub fn start_with_intent(app: &AppHandle, mode_id: Option<String>, intent: Inten
                     intent,
                     target_app,
                     settings,
-                    api_key,
+                    engine,
                 },
             )
         });
@@ -272,7 +309,7 @@ struct Opening {
     intent: Intent,
     target_app: focus::TargetApp,
     settings: crate::settings::AppSettings,
-    api_key: String,
+    engine: Engine,
 }
 
 /// The slow half of starting a take. Runs on its own thread; ends with the take live
@@ -285,7 +322,7 @@ fn open_take(app: &AppHandle, opening: Opening) {
         intent,
         target_app,
         settings,
-        api_key,
+        engine,
     } = opening;
     let recorder = app.state::<Recorder>();
 
@@ -322,9 +359,15 @@ fn open_take(app: &AppHandle, opening: Opening) {
         })
     };
 
-    let protocol = stt::build_protocol(&settings.stt, api_key);
-    // Connecting and opening the microphone wait on different things, so they overlap.
-    let stt_task = tauri::async_runtime::spawn(stt::run_stream(protocol, audio_rx, event_tx));
+    let finalize_timeout = engine.finalize_timeout();
+    let stt_task = match engine {
+        Engine::Cloud(protocol) => {
+            tauri::async_runtime::spawn(stt::run_stream(protocol, audio_rx, event_tx))
+        }
+        Engine::Local { dir, language } => {
+            tauri::async_runtime::spawn(stt::local::run_stream(dir, language, audio_rx, event_tx))
+        }
+    };
 
     let (chunk_tx, mut chunk_rx) = mpsc::unbounded_channel::<capture::CaptureChunk>();
     let capture = match capture::start(settings.audio.input_device.clone(), chunk_tx) {
@@ -369,6 +412,7 @@ fn open_take(app: &AppHandle, opening: Opening) {
             intent,
             target_app,
             stt_task,
+            finalize_timeout,
         });
         // Still under the lock, so a stop or cancel arriving now reports after this.
         state::emit_status(app, Phase::Recording, &mode_id);
@@ -462,7 +506,7 @@ pub fn stop(app: &AppHandle) {
                 abandon(&app, &take.mode_id);
                 return;
             }
-            result = tokio::time::timeout(FINALIZE_TIMEOUT, &mut take.stt_task) => result,
+            result = tokio::time::timeout(take.finalize_timeout, &mut take.stt_task) => result,
         };
 
         // Three ways this can go wrong, and one rule for all of them: if any words were
@@ -513,7 +557,7 @@ pub fn stop(app: &AppHandle) {
                 take.stt_task.abort();
                 let stalled = format!(
                     "the speech provider stopped responding after {}s",
-                    FINALIZE_TIMEOUT.as_secs()
+                    take.finalize_timeout.as_secs()
                 );
                 match drain_then_salvage(&mut take).await {
                     Some(text) => (

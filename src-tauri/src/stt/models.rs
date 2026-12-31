@@ -36,6 +36,9 @@ pub async fn catalog(settings: &SttSettings, api_key: &str) -> Result<Vec<String
                 .header("authorization", format!("Token {api_key}")),
             parse_deepgram,
         ),
+        SttProviderKind::Local => {
+            return Err(anyhow!("the on-device model follows the language"));
+        }
         SttProviderKind::AssemblyAi => {
             return Err(anyhow!("AssemblyAI has no model to choose"));
         }

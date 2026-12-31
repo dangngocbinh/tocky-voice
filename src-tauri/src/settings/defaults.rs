@@ -378,7 +378,7 @@ thuật tiếng Anh. Chỉ trả bản dịch.";
 pub fn default_settings() -> AppSettings {
     AppSettings {
         stt: SttSettings {
-            provider: SttProviderKind::Soniox,
+            provider: SttProviderKind::Local,
             soniox_model: "stt-rt-v6".into(),
             deepgram_model: "nova-2".into(),
             language: "vi".into(),

@@ -22,6 +22,8 @@ pub enum ErrorKind {
     DeliveryFailed,
     /// No credential saved for the selected speech provider.
     NoSttKey,
+    /// On-device recognition is selected but its model has not been downloaded.
+    NoLocalModel,
     /// No credential saved for the selected AI provider; raw transcript used instead.
     NoLlmKey,
     /// The AI pass failed; raw transcript used instead.

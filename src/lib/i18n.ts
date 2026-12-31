@@ -361,44 +361,37 @@ const en = {
 
   about: {
     title: "About",
-    lede:
-      "Tocky Voice is open source. It uses your own provider accounts, so nothing is billed through anyone else and no audio passes through a middleman.",
-    madeBy: "Made by",
-    sttSection: "Speech recognition — pick one",
-    sttHint: "Required. This is what turns your voice into text.",
-    llmSection: "AI cleanup — optional",
-    llmHint:
-      "Only needed for modes that rewrite the transcript. The Raw mode works without any of these.",
-    signUp: "Sign up ↗",
-    getKey: "Get a key ↗",
-    supportSection: "Support this project",
-    supportBody:
-      "Tocky Voice is free and always will be. If it saves you time, you can chip in so the next thing gets built too — scan with any Vietnamese banking app.",
-    coursesTitle: "Learn to build things like this",
-    coursesBody: "ME Code teaches AI automation, VibeCode and AI agents, in Vietnamese.",
-    coursesLink: "See the courses",
-    beforeSection: "Before you hand this to someone",
-    // Four separate facts, so they are four separate lines. As one paragraph this was
-    // a wall of text at the exact moment someone is deciding whether to trust the app
-    // with their voice — which is the moment it has to be readable.
-    privacy: [
+    lede: "Press a key, talk, and the words are typed for you. Free and open source.",
+    beforeSection: "Before you use it",
+    before: [
       {
-        lead: "Your voice leaves this machine.",
-        body: "It is streamed to the speech provider you picked. If the mode uses AI cleanup, the text goes on to the AI provider; if you use read-aloud, the highlighted text goes to the voice provider. All of it runs on the accounts whose keys you entered.",
+        title: "What you need",
+        body: "Either download the on-device model (free), or paste an API key from an online speech service.",
       },
       {
-        lead: "Keys stay on this machine.",
-        body: "In a file only your user account can read — or in the system keychain, if you switch that on under Providers.",
+        title: "Where your voice goes",
+        body: "On-device: nowhere, it stays on this computer. Online service: to the service you picked.",
       },
       {
-        lead: "One call to GitHub each time the app starts,",
-        body: "to see whether a new version is out. It sends the app version and your IP address. Turn it off in Settings.",
+        title: "AI filters and read-aloud",
+        body: "These send text to the AI or voice service you chose, using your key.",
       },
       {
-        lead: "The free credit shown above is the vendor's own figure",
-        body: "and can change at any time — check their signup page.",
+        title: "Keys and network",
+        body: "Keys stay on this computer. The app only calls out by itself to check GitHub for updates (can be turned off).",
       },
     ],
+    sourceTitle: "Feedback and source code",
+    sourceBody: "Report a bug, suggest a feature, give it a star.",
+    sourceLink: "Open GitHub",
+    feedbackBody: "Tell the author what works and what does not.",
+    feedbackLink: "Message on Zalo",
+    credits: "On-device recognition: TinyASR by Dmytro Karaush (Apache 2.0), with Silero VAD (MIT) and YODAS v3 data (CC BY 3.0).",
+    madeBy: "Made by",
+    makerTag: "Teaching and building AI and automation products.",
+    coursesLink: "Courses",
+    supportSection: "Support this project",
+    supportBody: "Free forever. If it saves you time, chip in by scanning with a Vietnamese banking app.",
   },
 
   update: {
@@ -478,9 +471,9 @@ const en = {
     micSilentHintOther:
       "Nothing yet? Try a different input above. If none of them move, check that your system lets apps use the microphone and that the device is not muted.",
 
-    speechTitle: "Connect a speech service",
+    speechTitle: "Choose speech recognition",
     speechBody:
-      "Your voice is transcribed by an online service, so you need a key from one of these. Pick one, get the key, paste it below.",
+      "Pick how your voice becomes text: free on this computer, or an online service with your own key.",
     getFreeKey: "Get a free key",
     keyStep1: "Open {provider} and sign up — no card needed for the free credit.",
     keyStep1Paid: "Open {provider}, sign up and top up — it bills from the first minute.",
@@ -524,6 +517,16 @@ const en = {
     readAloudEnable: "Turn it on, {hotkey}",
   },
 
+  localModel: {
+    language: "Language you speak",
+    download: "Download model ({size} MB)",
+    downloading: "Downloading… {percent}%",
+    ready: "Model ready",
+    missing: "Model not downloaded",
+    unsupported: "No on-device model for this language. Pick another one, or use an online service.",
+    credit: "On-device recognition by TinyASR (Dmytro Karaush, Apache 2.0).",
+  },
+
   errors: {
     needs_accessibility:
       "Copied to the clipboard, but pasting needs Accessibility permission. Grant it to Tocky Voice in System Settings → Privacy & Security → Accessibility.",
@@ -532,6 +535,8 @@ const en = {
     delivery_failed:
       "Could not deliver the text. Your words are safe — open the History tab to copy them.",
     no_stt_key: "No speech API key saved. Add one in Providers before recording.",
+    no_local_model:
+      "The on-device model is not downloaded yet. Open the speech service settings and download it, or switch to an online service.",
     no_llm_key: "No AI provider key saved. Pasting the raw transcript instead.",
     cleanup_failed: "AI cleanup failed. Pasting the raw transcript instead.",
     mic_unavailable: "Could not open the microphone.",
@@ -557,6 +562,11 @@ const en = {
     recommended: "Recommended",
     others: "Other providers",
     free_credit: "Free {amount}",
+    on_device: "Free, on this computer",
+    guide:
+      "Short sentences: the on-device model is enough, free and private. Long meetings, many English words or proper names, or when accuracy matters: use Soniox. Soniox is also lighter on your computer, since recognition runs on its servers.",
+    local:
+      "No key, works offline, your voice never leaves this computer. Less accurate than Soniox, and uses about 150 MB of memory while dictating.",
     paid: "Paid — ${price}/hour",
     soniox:
       "The most accurate when you mix Vietnamese and English in one sentence. Billed from the first minute, but the cheapest per hour.",
@@ -916,41 +926,37 @@ const vi: Dictionary = {
 
   about: {
     title: "Giới thiệu",
-    lede:
-      "Tocky Voice là mã nguồn mở. App dùng tài khoản nhà cung cấp của chính bạn, nên không ai đứng giữa thu tiền và không có âm thanh nào đi vòng qua bên thứ ba.",
-    madeBy: "Thực hiện bởi",
-    sttSection: "Nhận dạng giọng nói — chọn một",
-    sttHint: "Bắt buộc. Đây là thứ biến giọng nói thành chữ.",
-    llmSection: "AI tinh chỉnh — tuỳ chọn",
-    llmHint:
-      "Chỉ cần khi dùng bộ lọc AI. Bộ lọc “Không lọc” chạy được mà không cần cái nào ở đây.",
-    signUp: "Đăng ký ↗",
-    getKey: "Lấy key ↗",
-    supportSection: "Ủng hộ dự án",
-    supportBody:
-      "Tocky Voice miễn phí và sẽ luôn miễn phí. Nếu nó tiết kiệm thời gian cho bạn, có thể ủng hộ để tác giả làm tiếp sản phẩm sau — quét bằng app ngân hàng bất kỳ.",
-    coursesTitle: "Học cách tự làm những thứ như thế này",
-    coursesBody: "ME Code dạy AI Automation, VibeCode và AI Agent, bằng tiếng Việt.",
-    coursesLink: "Xem các khoá học",
-    beforeSection: "Trước khi đưa app này cho người khác",
-    privacy: [
+    lede: "Bấm phím, nói, chữ tự gõ ra. Miễn phí, mã nguồn mở.",
+    beforeSection: "Trước khi dùng",
+    before: [
       {
-        lead: "Giọng nói của bạn đi ra khỏi máy.",
-        body: "Nó được truyền thẳng tới dịch vụ nhận dạng bạn chọn. Nếu chế độ có AI viết lại thì phần chữ đi tiếp tới nhà cung cấp AI; nếu bạn dùng đọc to thì đoạn bôi đen đi tới dịch vụ giọng đọc. Tất cả đều chạy bằng key của chính bạn.",
+        title: "Cần chuẩn bị gì",
+        body: "Một trong hai: tải model chạy trên máy (miễn phí), hoặc dán API key của một dịch vụ online.",
       },
       {
-        lead: "Key nằm lại trên máy.",
-        body: "Trong một file chỉ tài khoản của bạn đọc được — hoặc trong keychain hệ thống, nếu bạn bật ở tab Nhà cung cấp.",
+        title: "Giọng nói của bạn đi đâu",
+        body: "Dùng trên máy: không đi đâu cả. Dùng dịch vụ online: gửi tới dịch vụ bạn chọn.",
       },
       {
-        lead: "Mỗi lần mở app có một lần gọi tới GitHub",
-        body: "để xem có bản mới không. Nó gửi đi phiên bản app và địa chỉ IP. Tắt được ở Cài đặt.",
+        title: "Bộ lọc AI và đọc to",
+        body: "Hai tính năng này gửi phần chữ tới dịch vụ AI hoặc giọng đọc bạn chọn, bằng key của bạn.",
       },
       {
-        lead: "Con số credit miễn phí ở trên là hãng tự công bố,",
-        body: "có thể đổi bất cứ lúc nào — kiểm tra lại ở trang đăng ký của họ.",
+        title: "Key và mạng",
+        body: "Key lưu trên máy bạn. App chỉ tự gọi ra ngoài để xem GitHub có bản mới không (tắt được).",
       },
     ],
+    sourceTitle: "Góp ý và mã nguồn",
+    sourceBody: "Báo lỗi, đề xuất tính năng, tặng một sao.",
+    sourceLink: "Mở GitHub",
+    feedbackBody: "Chỗ nào ổn, chỗ nào chưa, nhắn cho tác giả.",
+    feedbackLink: "Nhắn Zalo",
+    credits: "Nhận giọng trên máy: TinyASR của Dmytro Karaush (Apache 2.0), kèm Silero VAD (MIT) và dữ liệu YODAS v3 (CC BY 3.0).",
+    madeBy: "Thực hiện bởi",
+    makerTag: "Dạy và làm sản phẩm AI, tự động hoá.",
+    coursesLink: "Khoá học",
+    supportSection: "Ủng hộ dự án",
+    supportBody: "Luôn miễn phí. Nếu app giúp bạn đỡ mất thời gian, ủng hộ bằng cách quét mã với app ngân hàng.",
   },
 
   update: {
@@ -1026,9 +1032,9 @@ const vi: Dictionary = {
     micSilentHintOther:
       "Chưa thấy gì? Thử đổi sang micro khác ở trên. Nếu không cái nào nhảy, kiểm tra xem hệ điều hành có cho ứng dụng dùng micro không, và micro có đang bị tắt tiếng không.",
 
-    speechTitle: "Kết nối dịch vụ nhận dạng giọng nói",
+    speechTitle: "Chọn cách nhận giọng",
     speechBody:
-      "Giọng của bạn được chuyển thành chữ bởi một dịch vụ online, nên bạn cần một key. Chọn một nhà cung cấp, lấy key, dán vào ô bên dưới.",
+      "Chọn cách biến giọng nói thành chữ: miễn phí ngay trên máy, hoặc dịch vụ online bằng key của bạn.",
     getFreeKey: "Lấy key miễn phí",
     keyStep1: "Mở {provider} và đăng ký — không cần thẻ để nhận credit miễn phí.",
     keyStep1Paid: "Mở {provider}, đăng ký và nạp tiền — tính phí từ phút đầu.",
@@ -1072,6 +1078,16 @@ const vi: Dictionary = {
     readAloudEnable: "Bật, {hotkey}",
   },
 
+  localModel: {
+    language: "Ngôn ngữ bạn nói",
+    download: "Tải model ({size} MB)",
+    downloading: "Đang tải… {percent}%",
+    ready: "Đã có model",
+    missing: "Chưa tải model",
+    unsupported: "Chưa có model trên máy cho ngôn ngữ này. Chọn tiếng khác, hoặc dùng dịch vụ online.",
+    credit: "Nhận giọng trên máy bằng TinyASR (Dmytro Karaush, giấy phép Apache 2.0).",
+  },
+
   errors: {
     needs_accessibility:
       "Đã copy vào clipboard, nhưng để dán được thì cần quyền Accessibility. Cấp cho Tocky Voice trong System Settings → Privacy & Security → Accessibility.",
@@ -1080,6 +1096,8 @@ const vi: Dictionary = {
     delivery_failed:
       "Không giao được chữ. Lời bạn nói không mất — mở tab Lịch sử để copy lại.",
     no_stt_key: "Chưa lưu API key nhận dạng giọng nói. Vào Nhà cung cấp thêm key trước khi ghi.",
+    no_local_model:
+      "Chưa tải model nhận giọng trên máy. Mở cài đặt dịch vụ giọng nói để tải, hoặc đổi sang dịch vụ online.",
     no_llm_key: "Chưa lưu key cho nhà cung cấp AI. Dán bản gốc chưa qua AI.",
     cleanup_failed: "AI viết lại thất bại. Dán bản gốc chưa qua AI.",
     mic_unavailable: "Không mở được micro.",
@@ -1100,6 +1118,11 @@ const vi: Dictionary = {
     recommended: "Khuyên dùng",
     others: "Nhà cung cấp khác",
     free_credit: "Miễn phí {amount}",
+    on_device: "Trên máy, miễn phí",
+    guide:
+      "Câu ngắn: bản trên máy là đủ, miễn phí và riêng tư. Họp dài, nhiều từ tiếng Anh, tên riêng, hoặc cần chính xác: dùng Soniox. Soniox còn nhẹ máy hơn vì nhận giọng chạy trên máy chủ của họ.",
+    local:
+      "Không cần key, không cần mạng, giọng nói không rời máy. Kém chính xác hơn Soniox, và tốn khoảng 150 MB RAM khi đang đọc chính tả.",
     paid: "Trả phí — ${price}/giờ",
     soniox:
       "Nghe chuẩn nhất khi bạn nói tiếng Việt lẫn tiếng Anh trong cùng một câu. Tính tiền ngay từ phút đầu, nhưng lại rẻ nhất theo giờ.",

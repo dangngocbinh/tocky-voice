@@ -150,6 +150,8 @@ pub fn stt_account(provider: &super::SttProviderKind) -> &'static str {
         super::SttProviderKind::Soniox => "soniox",
         super::SttProviderKind::Deepgram => "deepgram",
         super::SttProviderKind::AssemblyAi => "assemblyai",
+        // Not a credential: nothing is ever stored under this name.
+        super::SttProviderKind::Local => "local",
     }
 }
 

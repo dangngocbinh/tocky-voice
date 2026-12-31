@@ -26,6 +26,7 @@ export const EVENTS = {
   error: "fvt://error",
   readStatus: "fvt://read-status",
   hotkeyFired: "fvt://hotkey-fired",
+  localModelProgress: "local-model-progress",
 } as const;
 
 export const getSettings = () => invoke<AppSettings>("get_settings");
@@ -84,6 +85,17 @@ export const openUrl = (url: string) => invoke<void>("open_url", { url });
 /** Manual-download fallback for every update path. */
 export const openReleasesPage = () => openUrl(RELEASES_URL);
 export const testLlm = () => invoke<string>("test_llm");
+export interface LocalModelStatus {
+  installed: boolean;
+  /** Download size for this language; 0 when on-device recognition does not cover it. */
+  size_bytes: number;
+  languages: string[];
+}
+export const localModelStatus = (language: string) =>
+  invoke<LocalModelStatus>("local_model_status", { language });
+/** Progress arrives as `EVENTS.localModelProgress`, in percent. */
+export const downloadLocalModel = (language: string) =>
+  invoke<void>("download_local_model", { language });
 /** Opens a real speech stream with the saved key, so a rejected credential is caught
  *  where it is entered instead of as a dictation that produces nothing. */
 export const testSttKey = (stt: SttSettings) => invoke<void>("test_stt_key", { stt });
